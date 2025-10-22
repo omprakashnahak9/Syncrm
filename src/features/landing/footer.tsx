@@ -64,19 +64,19 @@ const navigation = {
   social: [
     {
       name: "X",
-      href: "https://x.com/KaraBharat",
+      href: "https://github.com/omprakashnahak9",
       openInNewTab: true,
       icon: XIcon,
     },
     {
       name: "GitHub",
-      href: "https://github.com/KaraBharat/shadcn-crm-dashboard",
+      href: "https://github.com/omprakashnahak9",
       openInNewTab: true,
       icon: GitHubIcon,
     },
     {
       name: "LinkedIn",
-      href: "https://www.linkedin.com/in/kara-bharat/",
+      href: "https://github.com/omprakashnahak9",
       openInNewTab: true,
       icon: LinkedInIcon,
     },
