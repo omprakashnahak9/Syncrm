@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { Invoice, InvoiceFilters } from "@/features/dashboard/pages/invoices/types/invoice";
-import { mockInvoices } from "../data/mock-invoices";
 import {
   SortingState,
   PaginationState,
@@ -11,7 +10,7 @@ interface UseInvoicesProps {
   initialInvoices?: Invoice[];
 }
 
-export function useInvoices({ initialInvoices = mockInvoices }: UseInvoicesProps = {}) {
+export function useInvoices({ initialInvoices = [] }: UseInvoicesProps = {}) {
   const [filters, setFilters] = useState<InvoiceFilters>({
     status: "all",
     search: "",

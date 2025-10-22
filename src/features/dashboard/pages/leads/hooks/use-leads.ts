@@ -1,17 +1,16 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSession } from "next-auth/react";
 import { Lead, LeadFilters } from "@/features/dashboard/pages/leads/types/lead";
-import { mockLeads } from "../data/mock-leads";
 import {
   SortingState,
   PaginationState,
   OnChangeFn,
 } from "@tanstack/react-table";
 
-interface UseLeadsProps {
-  initialLeads?: Lead[];
-}
-
-export function useLeads({ initialLeads = mockLeads }: UseLeadsProps = {}) {
+export function useLeads() {
+  const { data: session } = useSession();
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<LeadFilters>({
     status: "all",
     search: "",
@@ -22,7 +21,7 @@ export function useLeads({ initialLeads = mockLeads }: UseLeadsProps = {}) {
   });
 
   const [sorting, setSorting] = useState<SortingState>([
-    { id: "date", desc: true },
+    { id: "createdAt", desc: true },
   ]);
 
   const [pagination, setPagination] = useState<PaginationState>({
@@ -30,8 +29,50 @@ export function useLeads({ initialLeads = mockLeads }: UseLeadsProps = {}) {
     pageSize: 10,
   });
 
+  // Fetch leads from Supabase
+  useEffect(() => {
+    if (session?.user?.id) {
+      fetchLeads();
+    }
+  }, [session]);
+
+  const fetchLeads = async () => {
+    try {
+      setLoading(true);
+      
+      // Use API endpoint instead of direct Supabase client
+      const response = await fetch('/api/leads');
+      const result = await response.json();
+
+      if (!response.ok) {
+        console.error('Error fetching leads:', result.error);
+        return;
+      }
+
+      // Transform API data to match Lead interface
+      const transformedLeads: Lead[] = (result.leads || []).map((lead: any) => ({
+        id: lead.id,
+        leadNumber: `LEAD-${new Date().getFullYear()}-${lead.id.slice(-3).toUpperCase()}`,
+        fullName: lead.name,
+        email: lead.email || '',
+        phone: lead.phone || '',
+        company: lead.company || '',
+        value: lead.value || 0,
+        status: lead.status as 'new' | 'contacted' | 'qualified' | 'unqualified' | 'converted',
+        date: lead.createdAt,
+        source: lead.source || 'unknown',
+      }));
+
+      setLeads(transformedLeads);
+    } catch (error) {
+      console.error('Error fetching leads:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const filteredLeads = useMemo(() => {
-    return initialLeads.filter((lead) => {
+    return leads.filter((lead) => {
       // Status filter
       if (filters.status !== "all" && lead.status !== filters.status) {
         return false;
@@ -65,7 +106,7 @@ export function useLeads({ initialLeads = mockLeads }: UseLeadsProps = {}) {
 
       return true;
     });
-  }, [initialLeads, filters]);
+  }, [leads, filters]);
 
   // For TanStack table, we need to handle pagination and sorting separately
   const paginatedAndSortedLeads = useMemo(() => {
@@ -181,10 +222,13 @@ export function useLeads({ initialLeads = mockLeads }: UseLeadsProps = {}) {
     filters,
     sorting,
     pagination,
+    loading,
     // Update handlers
     updateFilters,
     handleSortingChange,
     handlePaginationChange,
     handleClearFilters,
+    // Refresh function
+    refreshLeads: fetchLeads,
   };
 } 

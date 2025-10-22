@@ -11,14 +11,13 @@ import {
   Map,
   HandCoins,
   ShoppingCart,
+  Bot,
+  StickyNote,
+  Package,
+  CreditCard,
 } from "lucide-react";
 
 export const sidebarMenus = {
-  user: {
-    name: "James",
-    email: "james@example.com",
-    avatar: "/avatars/avatar.png",
-  },
   navMain: [
     {
       title: "Dashboard",
@@ -45,53 +44,48 @@ export const sidebarMenus = {
           title: "All Leads",
           url: "/dashboard/leads",
         },
+      ],
+    },
+    {
+      title: "AI Calls",
+      url: "/dashboard/ai-calls",
+      icon: Bot,
+      items: [
         {
-          title: "Qualified Leads",
-          url: "/dashboard/leads/qualified",
-        },
-        {
-          title: "Lead Scoring",
-          url: "/dashboard/leads/lead-scoring",
+          title: "All Calls",
+          url: "/dashboard/ai-calls",
         },
       ],
+    },
+    {
+      title: "Notes",
+      url: "/dashboard/notes",
+      icon: StickyNote,
+    },
+    {
+      title: "Products",
+      url: "/dashboard/products",
+      icon: ShoppingCart,
+    },
+    {
+      title: "Inventory",
+      url: "/dashboard/inventory",
+      icon: Package,
+    },
+    {
+      title: "POS",
+      url: "/dashboard/pos",
+      icon: CreditCard,
     },
     {
       title: "Customers",
       url: "/dashboard/customers",
       icon: Users,
-      items: [
-        {
-          title: "All Customers",
-          url: "/dashboard/customers",
-        },
-        {
-          title: "Segments",
-          url: "/dashboard/customers/segments",
-        },
-        {
-          title: "Import/Export",
-          url: "/dashboard/customers/import-export",
-        },
-      ],
     },
     {
       title: "Orders",
       url: "/dashboard/orders",
       icon: ShoppingCart,
-      items: [
-        {
-          title: "All Orders",
-          url: "/dashboard/orders",
-        },
-        {
-          title: "Pending Orders",
-          url: "/dashboard/orders/pending",
-        },
-        {
-          title: "Completed Orders",
-          url: "/dashboard/orders/completed",
-        },
-      ],
     },
 
     {
@@ -170,17 +164,17 @@ export const sidebarMenus = {
   ],
   workspaces: [
     {
-      name: "Customer Management",
-      url: "/dashboard/customers",
+      name: "My CRM Workspace",
+      url: "/dashboard/overview",
       icon: Frame,
     },
     {
-      name: "Sales Performance",
-      url: "/dashboard/reports/sales",
+      name: "Sales Pipeline",
+      url: "/dashboard/leads",
       icon: PieChart,
     },
     {
-      name: "Business Expansion",
+      name: "Customer Analytics",
       url: "/dashboard/reports/sales",
       icon: Map,
     },

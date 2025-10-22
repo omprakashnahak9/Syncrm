@@ -91,19 +91,11 @@ export function NavWorkspace({
                     className="text-muted-foreground"
                     aria-hidden="true"
                   />
-                  <span>View Project</span>
+                  <span>View Workspace</span>
                 </DropdownMenuItem>
                 <DropdownMenuItem role="menuitem">
                   <Share className="text-muted-foreground" aria-hidden="true" />
-                  <span>Share Project</span>
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem role="menuitem">
-                  <Trash2
-                    className="text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <span>Delete Project</span>
+                  <span>Share Workspace</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

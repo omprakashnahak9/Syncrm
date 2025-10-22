@@ -30,6 +30,7 @@ interface LeadsTableProps {
   pagination: PaginationState;
   onPaginationChange: OnChangeFn<PaginationState>;
   pageCount: number;
+  onLeadUpdated?: () => void;
 }
 
 export function LeadsTable({
@@ -40,8 +41,9 @@ export function LeadsTable({
   pagination,
   onPaginationChange,
   pageCount,
+  onLeadUpdated,
 }: LeadsTableProps) {
-  const columns = useLeadColumns();
+  const columns = useLeadColumns(onLeadUpdated);
 
   const table = useReactTable({
     data: leads,

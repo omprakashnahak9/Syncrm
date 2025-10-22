@@ -10,6 +10,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useSession, signOut } from "next-auth/react";
 
 // Internal components
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -34,27 +35,22 @@ import {
  *
  * User profile section in the dashboard sidebar footer.
  * Displays user information and provides a dropdown with user-related actions.
- *
- * @param {Object} props - Component props
- * @param {Object} props.user - User information
- * @param {string} props.user.name - User's name
- * @param {string} props.user.email - User's email
- * @param {string} props.user.avatar - URL to user's avatar image
+ * Now uses session data instead of props.
  */
-export function NavUser({
-  user,
-}: {
-  user: {
-    name: string;
-    email: string;
-    avatar: string;
-  };
-}) {
+export function NavUser() {
   const router = useRouter();
   const { isMobile } = useSidebar();
+  const { data: session } = useSession();
 
-  const signOut = () => {
-    router.push("/");
+  const handleSignOut = async () => {
+    await signOut({ callbackUrl: "/" });
+  };
+
+  // Use session data or fallback
+  const user = {
+    name: session?.user?.name || "User",
+    email: session?.user?.email || "user@example.com",
+    avatar: session?.user?.image || "/avatars/avatar.png",
   };
 
   return (
@@ -138,7 +134,7 @@ export function NavUser({
               </DropdownMenuItem>
             </DropdownMenuGroup>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => signOut()} role="menuitem">
+            <DropdownMenuItem onClick={handleSignOut} role="menuitem">
               <LogOut aria-hidden="true" />
               Log out
             </DropdownMenuItem>

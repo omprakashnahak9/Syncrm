@@ -1,17 +1,17 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useSession } from "next-auth/react";
 import { Customer, CustomerFilters } from "@/features/dashboard/pages/customers/types/customer";
-import { mockCustomers } from "../data/mock-customers";
+import { supabase } from "@/lib/supabase";
 import {
   SortingState,
   PaginationState,
   OnChangeFn,
 } from "@tanstack/react-table";
 
-interface UseCustomersProps {
-  initialCustomers?: Customer[];
-}
-
-export function useCustomers({ initialCustomers = mockCustomers }: UseCustomersProps = {}) {
+export function useCustomers() {
+  const { data: session } = useSession();
+  const [customers, setCustomers] = useState<Customer[]>([]);
+  const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState<CustomerFilters>({
     status: "all",
     search: "",
@@ -22,7 +22,7 @@ export function useCustomers({ initialCustomers = mockCustomers }: UseCustomersP
   });
 
   const [sorting, setSorting] = useState<SortingState>([
-    { id: "dateJoined", desc: true },
+    { id: "createdAt", desc: true },
   ]);
 
   const [pagination, setPagination] = useState<PaginationState>({
@@ -30,8 +30,81 @@ export function useCustomers({ initialCustomers = mockCustomers }: UseCustomersP
     pageSize: 10,
   });
 
+  // Fetch customers from POS sales
+  useEffect(() => {
+    if (session?.user?.id) {
+      fetchCustomers();
+    }
+  }, [session]);
+
+  const fetchCustomers = async () => {
+    try {
+      setLoading(true);
+      
+      // Fetch customers from POS sales
+      const response = await fetch('/api/customers/from-sales');
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch customers');
+      }
+
+      const { customers: salesCustomers } = await response.json();
+      
+      // Also try to fetch from Customer table (if it exists)
+      const { data: dbCustomers, error } = await supabase
+        .from('Customer')
+        .select('*')
+        .eq('userId', session?.user?.id)
+        .order('createdAt', { ascending: false });
+
+      if (error) {
+        console.log('Customer table not found or error:', error);
+      }
+
+      // Transform database customers
+      const transformedDbCustomers: Customer[] = (dbCustomers || []).map((customer) => ({
+        id: customer.id,
+        customerNumber: `CUST-${customer.id.slice(-6).toUpperCase()}`,
+        fullName: customer.name,
+        email: customer.email || '',
+        phone: customer.phone || '',
+        company: customer.company || '',
+        location: 'N/A',
+        status: customer.status as 'active' | 'inactive' | 'pending',
+        totalValue: customer.totalValue || 0,
+        totalSpent: customer.totalValue || 0,
+        dateJoined: customer.createdAt,
+        lastContact: customer.lastContact || customer.createdAt,
+        lastPurchase: customer.lastContact || customer.createdAt,
+        avatar: `/avatars/avatar-${Math.floor(Math.random() * 5) + 1}.png`,
+      }));
+
+      // Merge customers from both sources, preferring POS sales data
+      const emailMap = new Map();
+      
+      // Add POS customers first
+      salesCustomers.forEach((customer: Customer) => {
+        emailMap.set(customer.email, customer);
+      });
+      
+      // Add database customers if not already present
+      transformedDbCustomers.forEach((customer) => {
+        if (!emailMap.has(customer.email)) {
+          emailMap.set(customer.email, customer);
+        }
+      });
+
+      const mergedCustomers = Array.from(emailMap.values());
+      setCustomers(mergedCustomers);
+    } catch (error) {
+      console.error('Error fetching customers:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const filteredCustomers = useMemo(() => {
-    return initialCustomers.filter((customer) => {
+    return customers.filter((customer) => {
       // Status filter
       if (filters.status !== "all" && customer.status !== filters.status) {
         return false;
@@ -66,7 +139,7 @@ export function useCustomers({ initialCustomers = mockCustomers }: UseCustomersP
 
       return true;
     });
-  }, [initialCustomers, filters]);
+  }, [customers, filters]);
 
   // For TanStack table, we need to handle pagination and sorting separately
   const paginatedAndSortedCustomers = useMemo(() => {
@@ -182,10 +255,13 @@ export function useCustomers({ initialCustomers = mockCustomers }: UseCustomersP
     filters,
     sorting,
     pagination,
+    loading,
     // Update handlers
     updateFilters,
     handleSortingChange,
     handlePaginationChange,
     handleClearFilters,
+    // Refresh function
+    refreshCustomers: fetchCustomers,
   };
 } 

@@ -120,7 +120,7 @@ export function Hero() {
           <HeroTitle />
 
           <p className="text-muted-foreground mt-8 max-w-2xl text-center text-lg">
-            Transform how you connect with customers. Piper brings AI-powered
+            Transform how you connect with customers. SyncRM brings AI-powered
             insights, automation, and a delightful interface to your CRM.
           </p>
 
@@ -136,7 +136,7 @@ export function Hero() {
             ></div>
 
             <CTAButton
-              href="/dashboard"
+              href="/auth/signup"
               icon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
             >
               START FREE TRIAL

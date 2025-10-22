@@ -1,0 +1,587 @@
+"use client"
+
+import { useState, useEffect } from "react"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Separator } from "@/components/ui/separator"
+// import { ScrollArea } from "@/components/ui/scroll-area" // Using native scroll instead
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
+import { 
+  Phone, 
+  Clock, 
+  User, 
+  MessageSquare, 
+  Download,
+  RefreshCw,
+  Save,
+  Copy,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  Sparkles,
+  TrendingUp,
+  Target,
+  Zap
+} from "lucide-react"
+import { toast } from "sonner"
+
+interface CallDetailsDialogProps {
+  callId: string | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+interface CallDetails {
+  id: string
+  phoneNumber: string
+  status: string
+  duration?: number
+  createdAt: string
+  recordingUrl?: string
+  summary?: string
+  answeredBy?: string
+  callSuccessful?: boolean
+  userEngaged?: boolean
+  userSentiment?: string
+  nextSteps?: string
+  notes?: string
+  Lead?: { name: string; company: string; email: string }
+  Customer?: { name: string; company: string; email: string }
+  transcript: Array<{
+    speaker?: 'ai' | 'human' | 'assistant' | 'user'
+    user?: 'ai' | 'human' | 'assistant' | 'user'
+    text: string
+    timestamp: number
+    sequenceNumber?: number
+  }>
+}
+
+export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDialogProps) {
+  const [call, setCall] = useState<CallDetails | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [notes, setNotes] = useState("")
+  const [saving, setSaving] = useState(false)
+  const [analyzing, setAnalyzing] = useState(false)
+  const [aiAnalysis, setAiAnalysis] = useState<any>(null)
+
+  useEffect(() => {
+    if (callId && open) {
+      fetchCallDetails()
+    }
+  }, [callId, open])
+
+  const fetchCallDetails = async () => {
+    if (!callId) return
+
+    setLoading(true)
+    try {
+      const response = await fetch(`/api/ai-calls/${callId}`)
+      const data = await response.json()
+
+      if (data.success) {
+        setCall(data.call)
+        setNotes(data.call.notes || "")
+      } else {
+        toast.error("Failed to fetch call details")
+      }
+    } catch (error) {
+      console.error("Error fetching call details:", error)
+      toast.error("Failed to fetch call details")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const saveNotes = async () => {
+    if (!callId) return
+
+    setSaving(true)
+    try {
+      const response = await fetch(`/api/ai-calls/${callId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ notes })
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        toast.success("Notes saved successfully")
+        setCall(data.call)
+      } else {
+        toast.error("Failed to save notes")
+      }
+    } catch (error) {
+      console.error("Error saving notes:", error)
+      toast.error("Failed to save notes")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const copyTranscript = () => {
+    if (!call?.transcript || call.transcript.length === 0) {
+      toast.error("No transcript available")
+      return
+    }
+
+    const transcriptText = call.transcript
+      .map(entry => {
+        const speaker = entry.speaker || entry.user || 'unknown';
+        const isAI = speaker === 'ai' || speaker === 'assistant';
+        return `${isAI ? 'AI' : 'Human'}: ${entry.text}`;
+      })
+      .join('\n\n')
+
+    navigator.clipboard.writeText(transcriptText)
+    toast.success("Transcript copied to clipboard")
+  }
+
+  const downloadTranscript = () => {
+    if (!call?.transcript || call.transcript.length === 0) {
+      toast.error("No transcript available")
+      return
+    }
+
+    const transcriptText = call.transcript
+      .map(entry => {
+        const speaker = entry.speaker || entry.user || 'unknown';
+        const isAI = speaker === 'ai' || speaker === 'assistant';
+        return `${isAI ? 'AI' : 'Human'}: ${entry.text}`;
+      })
+      .join('\n\n')
+
+    const blob = new Blob([transcriptText], { type: 'text/plain' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `call-transcript-${call.id}.txt`
+    document.body.appendChild(a)
+    a.click()
+    document.body.removeChild(a)
+    URL.revokeObjectURL(url)
+
+    toast.success("Transcript downloaded")
+  }
+
+  const getStatusBadge = (status: string) => {
+    const statusConfig: Record<string, { variant: any; icon: any }> = {
+      completed: { variant: "default", icon: CheckCircle2 },
+      failed: { variant: "destructive", icon: XCircle },
+      'in-progress': { variant: "secondary", icon: Phone },
+      queued: { variant: "outline", icon: Clock },
+      ringing: { variant: "secondary", icon: Phone },
+    }
+
+    const config = statusConfig[status] || { variant: "outline", icon: AlertCircle }
+    const Icon = config.icon
+
+    return (
+      <Badge variant={config.variant} className="gap-1">
+        <Icon className="h-3 w-3" />
+        {status}
+      </Badge>
+    )
+  }
+
+  const formatDuration = (seconds?: number) => {
+    if (!seconds) return "N/A"
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins}m ${secs}s`
+  }
+
+  const formatTimestamp = (timestamp: number) => {
+    const seconds = Math.floor(timestamp)
+    const mins = Math.floor(seconds / 60)
+    const secs = seconds % 60
+    return `${mins}:${secs.toString().padStart(2, '0')}`
+  }
+
+  if (!call && !loading) {
+    return null
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0">
+        <DialogHeader className="px-6 pt-6 pb-4">
+          <div className="flex items-center justify-between">
+            <DialogTitle>Call Details</DialogTitle>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={fetchCallDetails}
+                disabled={loading}
+              >
+                <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                Refresh
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={async () => {
+                  if (!callId) return
+                  try {
+                    const response = await fetch(`/api/ai-calls/debug/${callId}`)
+                    const data = await response.json()
+                    console.log('=== CALL DEBUG INFO ===')
+                    console.log('Database:', data.debug.databaseCall)
+                    console.log('Bland.ai Response:', data.debug.blandAiResponse)
+                    console.log('Recommendations:', data.debug.recommendations)
+                    console.log('======================')
+                    toast.success("Debug info logged to console (F12)")
+                  } catch (error) {
+                    console.error('Debug error:', error)
+                    toast.error("Failed to fetch debug info")
+                  }
+                }}
+              >
+                Debug
+              </Button>
+            </div>
+          </div>
+        </DialogHeader>
+
+        {loading && !call ? (
+          <div className="flex items-center justify-center py-8 px-6">
+            <RefreshCw className="h-8 w-8 animate-spin text-muted-foreground" />
+          </div>
+        ) : call ? (
+          <div className="flex-1 overflow-y-auto px-6 custom-scrollbar">
+            <div className="space-y-6 pb-6 pr-2">
+              {/* Call Info */}
+              <div className="grid grid-cols-2 gap-6">
+                <div>
+                  <Label className="text-muted-foreground">Status</Label>
+                  <div className="mt-1">{getStatusBadge(call.status)}</div>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Duration</Label>
+                  <p className="mt-1 font-medium">{formatDuration(call.duration)}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Phone Number</Label>
+                  <p className="mt-1 font-medium">{call.phoneNumber}</p>
+                </div>
+                <div>
+                  <Label className="text-muted-foreground">Answered By</Label>
+                  <p className="mt-1 font-medium capitalize">{call.answeredBy || 'Unknown'}</p>
+                </div>
+              </div>
+
+              {/* Contact Info */}
+              {(call.Lead || call.Customer) && (
+                <>
+                  <Separator />
+                  <div>
+                    <Label className="text-muted-foreground">Contact</Label>
+                    <div className="mt-2 space-y-1">
+                      <p className="font-medium">
+                        {call.Lead?.name || call.Customer?.name}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {call.Lead?.company || call.Customer?.company}
+                      </p>
+                      <p className="text-sm text-muted-foreground">
+                        {call.Lead?.email || call.Customer?.email}
+                      </p>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Analysis */}
+              {(call.callSuccessful !== undefined || call.userEngaged !== undefined || call.userSentiment) && (
+                <>
+                  <Separator />
+                  <div>
+                    <Label className="text-muted-foreground">Call Analysis</Label>
+                    <div className="mt-2 grid grid-cols-3 gap-4">
+                      {call.callSuccessful !== undefined && (
+                        <div>
+                          <p className="text-sm text-muted-foreground">Success</p>
+                          <Badge variant={call.callSuccessful ? "default" : "secondary"}>
+                            {call.callSuccessful ? "Yes" : "No"}
+                          </Badge>
+                        </div>
+                      )}
+                      {call.userEngaged !== undefined && (
+                        <div>
+                          <p className="text-sm text-muted-foreground">Engaged</p>
+                          <Badge variant={call.userEngaged ? "default" : "secondary"}>
+                            {call.userEngaged ? "Yes" : "No"}
+                          </Badge>
+                        </div>
+                      )}
+                      {call.userSentiment && (
+                        <div>
+                          <p className="text-sm text-muted-foreground">Sentiment</p>
+                          <Badge 
+                            variant={
+                              call.userSentiment === 'positive' ? 'default' : 
+                              call.userSentiment === 'negative' ? 'destructive' : 
+                              'secondary'
+                            }
+                          >
+                            {call.userSentiment}
+                          </Badge>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Summary */}
+              {call.summary && (
+                <>
+                  <Separator />
+                  <div>
+                    <Label className="text-muted-foreground">Summary</Label>
+                    <p className="mt-2 text-sm">{call.summary}</p>
+                  </div>
+                </>
+              )}
+
+              {/* Next Steps */}
+              {call.nextSteps && (
+                <>
+                  <Separator />
+                  <div>
+                    <Label className="text-muted-foreground">Next Steps</Label>
+                    <p className="mt-2 text-sm">{call.nextSteps}</p>
+                  </div>
+                </>
+              )}
+
+              {/* Transcript */}
+              {call.transcript && call.transcript.length > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <Label className="text-muted-foreground">Conversation Transcript</Label>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={copyTranscript}
+                        >
+                          <Copy className="h-4 w-4 mr-2" />
+                          Copy
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={downloadTranscript}
+                        >
+                          <Download className="h-4 w-4 mr-2" />
+                          Download
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="space-y-3 bg-muted/50 p-4 rounded-lg">
+                      {call.transcript.map((entry, index) => {
+                        const speaker = entry.speaker || entry.user || 'unknown';
+                        const isAI = speaker === 'ai' || speaker === 'assistant';
+                        return (
+                          <div key={index} className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <Badge variant={isAI ? 'secondary' : 'outline'}>
+                                {isAI ? (
+                                  <>
+                                    <MessageSquare className="h-3 w-3 mr-1" />
+                                    AI
+                                  </>
+                                ) : (
+                                  <>
+                                    <User className="h-3 w-3 mr-1" />
+                                    Human
+                                  </>
+                                )}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {formatTimestamp(entry.timestamp)}
+                              </span>
+                            </div>
+                            <p className="text-sm pl-4">{entry.text}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* User Replies Only */}
+                  <Separator />
+                  <div>
+                    <div className="flex items-center justify-between mb-3">
+                      <Label className="text-muted-foreground">User Replies Only</Label>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const userReplies = call.transcript
+                            .filter(entry => {
+                              const speaker = entry.speaker || entry.user || '';
+                              return speaker === 'human' || speaker === 'user';
+                            })
+                            .map((entry, i) => `${i + 1}. ${entry.text}`)
+                            .join('\n\n');
+                          
+                          if (userReplies) {
+                            navigator.clipboard.writeText(userReplies);
+                            toast.success("User replies copied to clipboard");
+                          } else {
+                            toast.error("No user replies found");
+                          }
+                        }}
+                      >
+                        <Copy className="h-4 w-4 mr-2" />
+                        Copy
+                      </Button>
+                    </div>
+                    <div className="space-y-2 bg-blue-50 dark:bg-blue-950/20 p-4 rounded-lg border border-blue-200 dark:border-blue-900">
+                      {call.transcript
+                        .filter(entry => {
+                          const speaker = entry.speaker || entry.user || '';
+                          return speaker === 'human' || speaker === 'user';
+                        })
+                        .map((entry, index) => (
+                          <div key={index} className="space-y-1">
+                            <div className="flex items-center gap-2">
+                              <Badge variant="outline">
+                                <User className="h-3 w-3 mr-1" />
+                                Reply {index + 1}
+                              </Badge>
+                              <span className="text-xs text-muted-foreground">
+                                {formatTimestamp(entry.timestamp)}
+                              </span>
+                            </div>
+                            <p className="text-sm pl-4 text-blue-900 dark:text-blue-100">{entry.text}</p>
+                          </div>
+                        ))}
+                      {call.transcript.filter(entry => {
+                        const speaker = entry.speaker || entry.user || '';
+                        return speaker === 'human' || speaker === 'user';
+                      }).length === 0 && (
+                        <p className="text-sm text-muted-foreground text-center py-2">No user replies recorded</p>
+                      )}
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Recording */}
+              <Separator />
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <Label className="text-base font-semibold">Call Recording</Label>
+                  {call.recordingUrl && (
+                    <Badge variant="default" className="gap-1">
+                      <CheckCircle2 className="h-3 w-3" />
+                      Available
+                    </Badge>
+                  )}
+                </div>
+                {call.recordingUrl ? (
+                  <div className="space-y-3">
+                    <div className="bg-muted/30 p-4 rounded-lg border">
+                      <audio controls className="w-full" controlsList="nodownload">
+                        <source src={call.recordingUrl} type="audio/mpeg" />
+                        <source src={call.recordingUrl} type="audio/wav" />
+                        <source src={call.recordingUrl} type="audio/mp4" />
+                        Your browser does not support the audio element.
+                      </audio>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        asChild
+                        className="flex-1"
+                      >
+                        <a href={call.recordingUrl} target="_blank" rel="noopener noreferrer" download>
+                          <Download className="h-4 w-4 mr-2" />
+                          Download Recording
+                        </a>
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          navigator.clipboard.writeText(call.recordingUrl!)
+                          toast.success("Recording URL copied to clipboard")
+                        }}
+                      >
+                        <Copy className="h-4 w-4 mr-2" />
+                        Copy URL
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="p-4 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 rounded-lg">
+                      <div className="flex items-start gap-3">
+                        <Clock className="h-5 w-5 text-blue-600 dark:text-blue-400 mt-0.5 flex-shrink-0" />
+                        <div>
+                          <p className="text-sm font-medium text-blue-900 dark:text-blue-100">
+                            {call.status === 'completed' 
+                              ? 'Recording is being processed'
+                              : 'Recording will be available soon'}
+                          </p>
+                          <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
+                            {call.status === 'completed' 
+                              ? 'Bland.ai typically processes recordings within 1-2 minutes after the call ends. Click the button below to check if it\'s ready.'
+                              : 'The recording will be available once the call is completed.'}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                    {call.status === 'completed' && (
+                      <Button
+                        variant="default"
+                        size="sm"
+                        onClick={fetchCallDetails}
+                        disabled={loading}
+                        className="w-full"
+                      >
+                        <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
+                        {loading ? 'Checking...' : 'Check for Recording'}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Notes */}
+              <Separator />
+              <div>
+                <Label htmlFor="notes">Notes</Label>
+                <Textarea
+                  id="notes"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Add notes about this call..."
+                  className="mt-2 min-h-[100px]"
+                />
+                <Button
+                  onClick={saveNotes}
+                  disabled={saving}
+                  className="mt-2"
+                  size="sm"
+                >
+                  <Save className="h-4 w-4 mr-2" />
+                  {saving ? "Saving..." : "Save Notes"}
+                </Button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+      </DialogContent>
+    </Dialog>
+  )
+}

@@ -63,6 +63,30 @@ export function SidebarMenuWrapper({ item }: Props) {
   const isPopover = state === "collapsed" && !isMobile;
 
   if (isPopover) {
+    // If no sub-items in popover mode, render as a direct link
+    if (!item.items?.length) {
+      return (
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            asChild
+            className={cn(
+              "cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4",
+              isSubmenuActive && "font-bold",
+            )}
+            aria-label={item.title}
+          >
+            <a href={item.url}>
+              <item.icon
+                strokeWidth={isSubmenuActive ? 2.5 : 1.8}
+                aria-hidden="true"
+              />
+              <span className="text-sm text-balance">{item.title}</span>
+            </a>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      );
+    }
+
     return (
       <SidebarMenuItem>
         <HoverCard openDelay={50} closeDelay={100}>
@@ -114,6 +138,31 @@ export function SidebarMenuWrapper({ item }: Props) {
     );
   }
 
+  // If no sub-items, render as a direct link
+  if (!item.items?.length) {
+    return (
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          asChild
+          tooltip={item.title}
+          className={cn(
+            "cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4",
+            isSubmenuActive && "font-bold",
+          )}
+          aria-label={item.title}
+        >
+          <a href={item.url}>
+            <item.icon
+              strokeWidth={isSubmenuActive ? 2.5 : 1.8}
+              aria-hidden="true"
+            />
+            <span>{item.title}</span>
+          </a>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    );
+  }
+
   return (
     <SidebarMenuItem>
       <CollapsibleTrigger asChild>
@@ -125,7 +174,7 @@ export function SidebarMenuWrapper({ item }: Props) {
           )}
           aria-label={item.title}
           aria-expanded="false"
-          aria-haspopup={item.items?.length ? "true" : undefined}
+          aria-haspopup="true"
         >
           <item.icon
             strokeWidth={isSubmenuActive ? 2.5 : 1.8}
@@ -134,22 +183,18 @@ export function SidebarMenuWrapper({ item }: Props) {
           <span>{item.title}</span>
         </SidebarMenuButton>
       </CollapsibleTrigger>
-      {item.items?.length ? (
-        <>
-          <CollapsibleTrigger asChild>
-            <SidebarMenuAction
-              className="cursor-pointer hover:bg-transparent data-[state=open]:rotate-90"
-              aria-label={`Toggle ${item.title} submenu`}
-            >
-              <ChevronRight aria-hidden="true" />
-              <span className="sr-only">Toggle</span>
-            </SidebarMenuAction>
-          </CollapsibleTrigger>
-          <CollapsibleContent>
-            <SidebarSubmenuWrapper isPopover={isPopover} item={item} />
-          </CollapsibleContent>
-        </>
-      ) : null}
+      <CollapsibleTrigger asChild>
+        <SidebarMenuAction
+          className="cursor-pointer hover:bg-transparent data-[state=open]:rotate-90"
+          aria-label={`Toggle ${item.title} submenu`}
+        >
+          <ChevronRight aria-hidden="true" />
+          <span className="sr-only">Toggle</span>
+        </SidebarMenuAction>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <SidebarSubmenuWrapper isPopover={isPopover} item={item} />
+      </CollapsibleContent>
     </SidebarMenuItem>
   );
 }

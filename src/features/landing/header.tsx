@@ -61,14 +61,14 @@ export function Header() {
               <Link
                 href="/"
                 className="group flex items-center gap-2.5"
-                aria-label="Piper homepage"
+                aria-label="SyncRM homepage"
               >
                 <div className="flex items-center gap-2">
                   <div className="bg-primary/10 flex h-8 w-8 items-center justify-center rounded-full">
                     <Zap className="text-primary h-4 w-4" aria-hidden="true" />
                   </div>
                   <span className="text-lg font-bold tracking-tight">
-                    Piper
+                    SyncRM
                   </span>
                 </div>
               </Link>
@@ -88,10 +88,12 @@ export function Header() {
 
               {/* Desktop CTA */}
               <div className="hidden items-center gap-3 md:flex">
-                <Button variant="ghost" className="font-medium tracking-wide">
-                  Sign in
-                </Button>
-                <Link href="/dashboard">
+                <Link href="/auth/signin">
+                  <Button variant="ghost" className="font-medium tracking-wide">
+                    Sign in
+                  </Button>
+                </Link>
+                <Link href="/auth/signup">
                   <Button className="px-4 font-medium tracking-wide">
                     Get Started
                   </Button>
@@ -148,14 +150,16 @@ export function Header() {
                 );
               })}
               <div className="border-border/50 mt-6 grid grid-cols-2 gap-3 border-t pt-6">
-                <Button
-                  variant="outline"
-                  className="w-full font-medium tracking-wide"
-                  onClick={() => setIsMenuOpen(false)}
-                >
-                  Sign in
-                </Button>
-                <Link href="/dashboard" className="w-full">
+                <Link href="/auth/signin" className="w-full">
+                  <Button
+                    variant="outline"
+                    className="w-full font-medium tracking-wide"
+                    onClick={() => setIsMenuOpen(false)}
+                  >
+                    Sign in
+                  </Button>
+                </Link>
+                <Link href="/auth/signup" className="w-full">
                   <Button
                     className="w-full font-medium tracking-wide"
                     onClick={() => setIsMenuOpen(false)}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Loader2 } from "lucide-react";
 import { useCustomers } from "./hooks/use-customers";
 import { CustomersTable } from "./components/customers-table";
 import { CustomersFilters } from "./components/customers-filters";
@@ -15,13 +15,14 @@ export function CustomersPage() {
     filters,
     sorting,
     pagination,
+    loading,
     updateFilters,
     handleSortingChange,
     handlePaginationChange,
     handleClearFilters,
   } = useCustomers();
 
-  const isEmpty = allCustomers.length === 0;
+  const isEmpty = !loading && allCustomers.length === 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -42,29 +43,43 @@ export function CustomersPage() {
           <CustomersFilters filters={filters} onFiltersChange={updateFilters} />
         </div>
         <div className="p-3">
-          <CustomersTable
-            customers={customers}
-            totalRows={allCustomers.length}
-            sorting={sorting}
-            onSort={handleSortingChange}
-            pagination={pagination}
-            onPaginationChange={handlePaginationChange}
-            pageCount={pageCount}
-          />
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <Loader2 className="h-6 w-6 animate-spin mr-2" />
+              <span>Loading your customers...</span>
+            </div>
+          ) : (
+            <CustomersTable
+              customers={customers}
+              totalRows={allCustomers.length}
+              sorting={sorting}
+              onSort={handleSortingChange}
+              pagination={pagination}
+              onPaginationChange={handlePaginationChange}
+              pageCount={pageCount}
+            />
+          )}
         </div>
       </div>
 
       {isEmpty && (
         <div className="flex min-h-[400px] flex-col items-center justify-center rounded-lg border border-dashed p-8 text-center animate-in fade-in-50">
           <div className="mx-auto flex max-w-[420px] flex-col items-center justify-center text-center">
-            <h3 className="mt-4 text-lg font-semibold">No customers found</h3>
+            <h3 className="mt-4 text-lg font-semibold">No customers yet</h3>
             <p className="mb-4 mt-2 text-sm text-muted-foreground">
-              Try adjusting your search or filter to find what you are looking
-              for.
+              Start building your customer base by adding your first customer or importing existing data.
             </p>
-            <Button variant="outline" onClick={handleClearFilters}>
-              Clear Filters
-            </Button>
+            <div className="flex gap-2">
+              <Link href="/dashboard/customers/new">
+                <Button>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Add Customer
+                </Button>
+              </Link>
+              <Button variant="outline" onClick={handleClearFilters}>
+                Clear Filters
+              </Button>
+            </div>
           </div>
         </div>
       )}

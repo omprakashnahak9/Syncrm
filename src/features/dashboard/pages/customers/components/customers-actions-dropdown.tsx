@@ -38,8 +38,8 @@ export function CustomerActionsDropdown({ customer }: CustomerActionsProps) {
   };
 
   const handleViewPurchases = () => {
-    // Implement view purchases functionality
-    console.log("View purchases for", customer.customerNumber);
+    // Navigate to customer purchase history page
+    window.location.href = `/dashboard/customers/${encodeURIComponent(customer.email)}`;
   };
 
   const handleSendEmail = () => {

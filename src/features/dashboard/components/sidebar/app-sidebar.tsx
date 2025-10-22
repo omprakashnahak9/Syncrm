@@ -60,7 +60,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   <Zap className="size-4" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">Piper</span>
+                  <span className="truncate font-semibold">SyncRM</span>
                   <span className="truncate text-xs">Enterprise</span>
                 </div>
               </Link>
@@ -74,7 +74,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         <NavSecondary items={sidebarMenus.navSecondary} className="mt-auto" />
       </SidebarContent>
       <SidebarFooter>
-        <NavUser user={sidebarMenus.user} />
+        <NavUser />
       </SidebarFooter>
     </Sidebar>
   );

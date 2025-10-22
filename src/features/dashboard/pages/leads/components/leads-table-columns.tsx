@@ -16,13 +16,13 @@ export const statusColors: Record<LeadStatus, string> = {
 };
 
 export const formatCurrency = (amount: number) => {
-  return new Intl.NumberFormat("en-US", {
+  return new Intl.NumberFormat("en-IN", {
     style: "currency",
-    currency: "USD",
+    currency: "INR",
   }).format(amount);
 };
 
-export const useLeadColumns = () => {
+export const useLeadColumns = (onLeadUpdated?: () => void) => {
   return useMemo<ColumnDef<Lead>[]>(
     () => [
       {
@@ -88,9 +88,14 @@ export const useLeadColumns = () => {
       {
         id: "actions",
         header: "",
-        cell: ({ row }) => <LeadActionsDropdown lead={row.original} />,
+        cell: ({ row }) => (
+          <LeadActionsDropdown 
+            lead={row.original} 
+            onLeadUpdated={onLeadUpdated}
+          />
+        ),
       },
     ],
-    []
+    [onLeadUpdated]
   );
 }; 

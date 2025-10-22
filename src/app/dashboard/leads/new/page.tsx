@@ -1,5 +1,9 @@
-import { NewLeadPage } from "@/features/dashboard/pages/leads/pages/new-lead";
+import { LeadForm } from "@/components/leads/lead-form"
 
-export default function Page() {
-  return <NewLeadPage />;
+export default function NewLeadPage() {
+  return (
+    <div className="container mx-auto py-6">
+      <LeadForm mode="create" />
+    </div>
+  )
 }

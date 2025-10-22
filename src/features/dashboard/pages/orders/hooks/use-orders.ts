@@ -1,6 +1,5 @@
 import { useState, useMemo } from "react";
 import { Order, OrderFilters } from "@/features/dashboard/pages/orders/types/order";
-import { mockOrders } from "../data/mock-orders";
 import {
   SortingState,
   PaginationState,
@@ -11,7 +10,7 @@ interface UseOrdersProps {
   initialOrders?: Order[];
 }
 
-export function useOrders({ initialOrders = mockOrders }: UseOrdersProps = {}) {
+export function useOrders({ initialOrders = [] }: UseOrdersProps = {}) {
   const [filters, setFilters] = useState<OrderFilters>({
     status: "all",
     search: "",
