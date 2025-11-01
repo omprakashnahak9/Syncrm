@@ -51,6 +51,7 @@ model User {
 
   accounts Account[]
   sessions Session[]
+  aiCalls  AICall[]
 
   // CRM Relations (we'll add these later)
   // customers Customer[]
@@ -69,4 +70,57 @@ enum UserRole {
   USER
   ADMIN
   MANAGER
+}
+
+// AI Call Management
+model AICall {
+  id              String    @id @default(cuid())
+  userId          String
+  leadId          String?
+  customerId      String?
+  blandCallId     String    @unique
+  phoneNumber     String
+  task            String    @db.Text
+  status          String
+  answeredBy      String?
+  callLength      Int?
+  recordingUrl    String?
+  summary         String?   @db.Text
+  callSuccessful  Boolean?
+  userEngaged     Boolean?
+  userSentiment   String?
+  nextSteps       String?   @db.Text
+  notes           String?   @db.Text
+  emailSent       Boolean   @default(false)
+  emailSentAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  completedAt     DateTime?
+
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transcripts     CallTranscript[]
+
+  @@index([userId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([blandCallId])
+  @@index([status])
+  @@index([leadId])
+  @@index([customerId])
+  @@index([emailSent])
+}
+
+// Call Transcript Storage
+model CallTranscript {
+  id             String   @id @default(cuid())
+  callId         String
+  speaker        String
+  text           String   @db.Text
+  timestamp      Float
+  sequenceNumber Int
+  createdAt      DateTime @default(now())
+
+  call           AICall   @relation(fields: [callId], references: [id], onDelete: Cascade)
+
+  @@index([callId])
+  @@index([callId, sequenceNumber])
 }
