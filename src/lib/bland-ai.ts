@@ -77,23 +77,16 @@ class BlandAIClient {
     this.validateApiKey();
     
     try {
-      console.log('Initiating Bland.ai call to:', callRequest.phone_number);
-      console.log('API Key configured:', !!this.apiKey);
-      console.log('Webhook URL:', callRequest.webhook || 'Not configured');
-      
       const response = await axios.post(
         `${this.baseURL}/v1/calls`,
         callRequest,
         { headers: this.getHeaders() }
       );
 
-      console.log('Bland.ai call initiated successfully:', response.data);
       return response.data;
     } catch (error) {
-      console.error('Bland.ai call initiation error:', error);
+      console.error('❌ Bland.ai call error:', error instanceof Error ? error.message : String(error));
       if (axios.isAxiosError(error)) {
-        console.error('Response status:', error.response?.status);
-        console.error('Response data:', error.response?.data);
         throw new Error(
           error.response?.data?.message || 
           error.response?.data?.error ||

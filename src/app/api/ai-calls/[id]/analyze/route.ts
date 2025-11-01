@@ -36,13 +36,6 @@ export async function POST(
       )
     }
 
-    console.log('=== CALL DATA FOR ANALYSIS ===')
-    console.log('Call ID:', call.id)
-    console.log('Has summary:', !!call.summary)
-    console.log('Summary length:', call.summary?.length || 0)
-    console.log('Summary preview:', call.summary?.substring(0, 100) || 'NONE')
-    console.log('===============================')
-
     // Get transcript for more context
     const { data: transcripts } = await supabaseAdmin
       .from('CallTranscript')
@@ -53,12 +46,6 @@ export async function POST(
     const transcriptText = transcripts
       ?.map(t => `${t.speaker === 'ai' ? 'AI' : 'Human'}: ${t.text}`)
       .join('\n') || ''
-
-    console.log('=== TRANSCRIPT DATA ===')
-    console.log('Transcript count:', transcripts?.length || 0)
-    console.log('Transcript text length:', transcriptText.length)
-    console.log('Transcript preview:', transcriptText.substring(0, 100) || 'NONE')
-    console.log('=======================')
 
     // Check if we have either summary or transcript
     if (!call.summary && !transcriptText) {
@@ -75,8 +62,6 @@ export async function POST(
         { status: 400 }
       )
     }
-
-    console.log('✅ Proceeding with analysis...')
 
     // Use Gemini to analyze the call - try different models
     const modelsToTry = [
@@ -150,14 +135,6 @@ IMPORTANT:
     const nextStepsText = Array.isArray(analysis.nextSteps) 
       ? analysis.nextSteps.join('\n')
       : (analysis.nextSteps || null)
-
-    console.log('Updating database with analysis:', {
-      callSuccessful: analysis.callSuccessful,
-      userEngaged: analysis.userEngaged,
-      userSentiment: analysis.userSentiment,
-      nextStepsType: typeof nextStepsText,
-      nextStepsPreview: nextStepsText?.substring(0, 50)
-    })
 
     const { data: updatedCall, error: updateError } = await supabaseAdmin
       .from('AICall')

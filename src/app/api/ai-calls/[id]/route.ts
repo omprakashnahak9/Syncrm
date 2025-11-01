@@ -49,11 +49,6 @@ export async function GET(
     if (shouldFetchFromBland) {
       try {
         const blandStatus = await blandAI.getCallStatus(call.blandCallId)
-        
-        // Log the FULL Bland.ai response for debugging
-        console.log('=== BLAND.AI FULL RESPONSE ===')
-        console.log(JSON.stringify(blandStatus, null, 2))
-        console.log('==============================')
 
         // Extract recording URL (try multiple possible field names)
         const recordingUrl = blandStatus.recording_url || 
@@ -61,8 +56,6 @@ export async function GET(
                             (blandStatus as any).recording || 
                             (blandStatus as any).audio_url ||
                             null
-
-        console.log('Extracted recording URL:', recordingUrl)
 
         // Update database with latest status
         const { data: updateData, error: updateError } = await supabaseAdmin
@@ -79,9 +72,9 @@ export async function GET(
           .select()
 
         if (updateError) {
-          console.error('Error updating call in database:', updateError)
+          console.error('❌ Error updating call:', updateError.message)
         } else {
-          console.log('Successfully updated call in database:', updateData)
+          console.log('✅ Call updated:', id, '- Status:', blandStatus.status)
         }
 
         // Update call object with latest data

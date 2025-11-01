@@ -34,7 +34,7 @@ export async function GET() {
         canMakeCalls: !!blandApiKey,
         webhooksEnabled: isHttps,
       },
-      recommendations: []
+      recommendations: [] as Array<{ severity: string; message: string; action: string }>
     }
 
     // Add recommendations

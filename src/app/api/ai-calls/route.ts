@@ -212,18 +212,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Initiate call with Bland.ai
-    console.log('=== AI CALL INITIATION DEBUG ===');
-    console.log('User ID:', session.user.id);
-    console.log('Phone Number:', validatedData.phoneNumber);
-    console.log('Lead ID:', validatedData.leadId);
-    console.log('Template:', templateName);
-    console.log('Webhook URL:', webhookUrl || 'Not configured (HTTP only)');
-    console.log('BLAND_AI_API_KEY configured:', !!process.env.BLAND_AI_API_KEY);
-    console.log('================================');
-    
     const blandResponse = await blandAI.initiateCall(callRequest)
     
-    console.log('Bland.ai response:', blandResponse);
+    console.log('✅ AI call initiated:', validatedData.phoneNumber, '- Call ID:', blandResponse.call_id);
 
     // Save call record to database
     const { data: aiCall, error: dbError } = await supabaseAdmin

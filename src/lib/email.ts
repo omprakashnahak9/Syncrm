@@ -179,3 +179,180 @@ export async function testEmailConfig() {
     return { success: false, error: error instanceof Error ? error.message : 'Unknown error' };
   }
 }
+
+// Generic sendEmail function for other use cases
+export async function sendEmail(options: {
+  to: string;
+  subject: string;
+  html: string;
+  text?: string;
+}) {
+  const transporter = createTransporter();
+  
+  const mailOptions = {
+    from: `"${process.env.COMPANY_NAME || 'Bytix'}" <${process.env.SMTP_USER}>`,
+    to: options.to,
+    subject: options.subject,
+    text: options.text || '',
+    html: options.html,
+  };
+
+  try {
+    const info = await transporter.sendMail(mailOptions);
+    console.log('Email sent successfully:', info.messageId);
+    return { success: true, messageId: info.messageId };
+  } catch (error) {
+    console.error('Error sending email:', error);
+    throw error;
+  }
+}
+
+// Email templates for various use cases
+export const emailTemplates = {
+  inventoryAlert: (params: {
+    productName: string;
+    currentStock: number;
+    minStock: number;
+    sku: string;
+  }) => ({
+    subject: `⚠️ Low Stock Alert: ${params.productName}`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f4f4f4;">
+        <table role="presentation" style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td align="center" style="padding: 40px 20px;">
+              <table role="presentation" style="max-width: 600px; width: 100%; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                <tr>
+                  <td style="padding: 30px 40px; background: linear-gradient(135deg, #f59e0b 0%, #dc2626 100%);">
+                    <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 600;">
+                      ⚠️ Low Stock Alert
+                    </h1>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 40px;">
+                    <p style="margin: 0 0 16px 0; color: #333333; font-size: 15px; line-height: 1.7;">
+                      The following product is running low on stock:
+                    </p>
+                    <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+                      <tr>
+                        <td style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; font-weight: 600;">Product:</td>
+                        <td style="padding: 12px; background-color: #ffffff; border: 1px solid #e9ecef;">${params.productName}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; font-weight: 600;">SKU:</td>
+                        <td style="padding: 12px; background-color: #ffffff; border: 1px solid #e9ecef;">${params.sku}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; font-weight: 600;">Current Stock:</td>
+                        <td style="padding: 12px; background-color: #ffffff; border: 1px solid #e9ecef; color: #dc2626; font-weight: 600;">${params.currentStock}</td>
+                      </tr>
+                      <tr>
+                        <td style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; font-weight: 600;">Minimum Stock:</td>
+                        <td style="padding: 12px; background-color: #ffffff; border: 1px solid #e9ecef;">${params.minStock}</td>
+                      </tr>
+                    </table>
+                    <p style="margin: 20px 0 0 0; color: #333333; font-size: 15px; line-height: 1.7;">
+                      Please reorder this product to avoid stockouts.
+                    </p>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 20px 40px; background-color: #f8f9fa; border-top: 1px solid #e9ecef;">
+                    <p style="margin: 0; color: #999999; font-size: 12px; line-height: 1.5; text-align: center;">
+                      ${process.env.COMPANY_NAME || 'Bytix'} • ${new Date().getFullYear()}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `,
+    text: `Low Stock Alert\n\nProduct: ${params.productName}\nSKU: ${params.sku}\nCurrent Stock: ${params.currentStock}\nMinimum Stock: ${params.minStock}\n\nPlease reorder this product to avoid stockouts.`
+  }),
+  
+  orderConfirmation: (params: {
+    orderNumber: string;
+    customerName: string;
+    items: Array<{ name: string; quantity: number; price: number }>;
+    total: number;
+  }) => ({
+    subject: `Order Confirmation #${params.orderNumber}`,
+    html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      </head>
+      <body style="margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; background-color: #f4f4f4;">
+        <table role="presentation" style="width: 100%; border-collapse: collapse;">
+          <tr>
+            <td align="center" style="padding: 40px 20px;">
+              <table role="presentation" style="max-width: 600px; width: 100%; border-collapse: collapse; background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">
+                <tr>
+                  <td style="padding: 30px 40px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                    <h1 style="margin: 0; color: #ffffff; font-size: 22px; font-weight: 600;">
+                      Order Confirmation
+                    </h1>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 40px;">
+                    <p style="margin: 0 0 16px 0; color: #333333; font-size: 15px; line-height: 1.7;">
+                      Hi ${params.customerName},
+                    </p>
+                    <p style="margin: 0 0 16px 0; color: #333333; font-size: 15px; line-height: 1.7;">
+                      Thank you for your order! Your order #${params.orderNumber} has been confirmed.
+                    </p>
+                    <h2 style="margin: 24px 0 16px 0; color: #333333; font-size: 18px; font-weight: 600;">Order Details</h2>
+                    <table style="width: 100%; border-collapse: collapse; margin: 20px 0;">
+                      <thead>
+                        <tr>
+                          <th style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; text-align: left; font-weight: 600;">Item</th>
+                          <th style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; text-align: center; font-weight: 600;">Qty</th>
+                          <th style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; text-align: right; font-weight: 600;">Price</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        ${params.items.map(item => `
+                          <tr>
+                            <td style="padding: 12px; background-color: #ffffff; border: 1px solid #e9ecef;">${item.name}</td>
+                            <td style="padding: 12px; background-color: #ffffff; border: 1px solid #e9ecef; text-align: center;">${item.quantity}</td>
+                            <td style="padding: 12px; background-color: #ffffff; border: 1px solid #e9ecef; text-align: right;">$${item.price.toFixed(2)}</td>
+                          </tr>
+                        `).join('')}
+                        <tr>
+                          <td colspan="2" style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; font-weight: 600; text-align: right;">Total:</td>
+                          <td style="padding: 12px; background-color: #f8f9fa; border: 1px solid #e9ecef; text-align: right; font-weight: 600; color: #667eea;">$${params.total.toFixed(2)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </td>
+                </tr>
+                <tr>
+                  <td style="padding: 20px 40px; background-color: #f8f9fa; border-top: 1px solid #e9ecef;">
+                    <p style="margin: 0; color: #999999; font-size: 12px; line-height: 1.5; text-align: center;">
+                      ${process.env.COMPANY_NAME || 'Bytix'} • ${new Date().getFullYear()}
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        </table>
+      </body>
+      </html>
+    `,
+    text: `Order Confirmation #${params.orderNumber}\n\nHi ${params.customerName},\n\nThank you for your order!\n\nOrder Details:\n${params.items.map(item => `${item.name} x${item.quantity} - $${item.price.toFixed(2)}`).join('\n')}\n\nTotal: $${params.total.toFixed(2)}`
+  })
+}

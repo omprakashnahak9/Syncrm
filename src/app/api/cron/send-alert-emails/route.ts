@@ -73,34 +73,14 @@ export async function GET(request: NextRequest) {
 
         switch (alert.alertType) {
           case 'low_stock':
-            emailContent = emailTemplates.lowStockAlert(
-              product.name,
-              product.stock,
-              product.minThreshold || 20,
-              product.unit
-            );
-            break;
-          
           case 'out_of_stock':
-            emailContent = emailTemplates.outOfStockAlert(
-              product.name,
-              product.unit
-            );
-            break;
-          
           case 'overstock':
-            const { data: stockData } = await supabaseAdmin
-              .from('InventoryStock')
-              .select('maxStockLevel')
-              .eq('productId', alert.productId)
-              .single();
-            
-            emailContent = emailTemplates.overstockAlert(
-              product.name,
-              product.stock,
-              stockData?.maxStockLevel || 1000,
-              product.unit
-            );
+            emailContent = emailTemplates.inventoryAlert({
+              productName: product.name,
+              currentStock: product.stock,
+              minStock: product.minThreshold || 20,
+              sku: product.unit || 'N/A'
+            });
             break;
           
           default:
@@ -110,13 +90,13 @@ export async function GET(request: NextRequest) {
         }
 
         // Send email
-        const emailResult = await sendEmail({
-          to: user.email,
-          subject: emailContent.subject,
-          html: emailContent.html
-        });
+        try {
+          const emailResult = await sendEmail({
+            to: user.email,
+            subject: emailContent.subject,
+            html: emailContent.html
+          });
 
-        if (emailResult.success) {
           // Mark as sent
           await supabaseAdmin
             .from('InventoryAlert')
@@ -127,19 +107,19 @@ export async function GET(request: NextRequest) {
             .eq('id', alert.id);
           
           successCount++;
-        } else {
+        } catch (emailError: any) {
           // Mark error
           await supabaseAdmin
             .from('InventoryAlert')
             .update({
-              emailError: emailResult.error
+              emailError: emailError.message
             })
             .eq('id', alert.id);
           
           errorCount++;
           errors.push({
             alertId: alert.id,
-            error: emailResult.error
+            error: emailError.message
           });
         }
 
