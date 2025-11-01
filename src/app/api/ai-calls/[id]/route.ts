@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { supabaseAdmin } from "@/lib/supabase"
 import { blandAI } from "@/lib/bland-ai"
+import { sendFollowUpEmail } from "@/lib/email"
 
 // GET - Fetch specific AI call details with conversation
 export async function GET(
@@ -118,6 +119,59 @@ export async function GET(
               nextSteps: blandStatus.analysis.next_steps?.join(', ')
             })
             .eq('id', id)
+        }
+
+        // Auto-send follow-up email if call is completed and has summary
+        if (
+          blandStatus.status === 'completed' && 
+          blandStatus.summary && 
+          !call.emailSent &&
+          (call.Lead?.email || call.Customer?.email)
+        ) {
+          try {
+            const contact = call.Lead || call.Customer
+            
+            // Get transcript for email context
+            const { data: emailTranscripts } = await supabaseAdmin
+              .from('CallTranscript')
+              .select('*')
+              .eq('callId', id)
+              .order('sequenceNumber', { ascending: true })
+
+            // Send personalized follow-up email
+            await sendFollowUpEmail({
+              to: contact.email,
+              clientName: contact.name,
+              summary: blandStatus.summary,
+              nextSteps: call.nextSteps,
+              callDate: new Date(call.createdAt).toLocaleDateString('en-US', {
+                weekday: 'long',
+                year: 'numeric',
+                month: 'long',
+                day: 'numeric'
+              }),
+              companyName: contact.company || 'Bytix',
+              transcript: emailTranscripts || [],
+            })
+
+            // Update database to mark email as sent
+            await supabaseAdmin
+              .from('AICall')
+              .update({ 
+                emailSent: true,
+                emailSentAt: new Date().toISOString()
+              })
+              .eq('id', id)
+
+            console.log('✅ Auto-sent follow-up email to:', contact.email)
+            
+            // Update the call object to reflect email was sent
+            call.emailSent = true
+            call.emailSentAt = new Date().toISOString()
+          } catch (emailError) {
+            console.error('❌ Error auto-sending email:', emailError)
+            // Don't fail the main request if email fails
+          }
         }
       } catch (blandError) {
         console.error('Error fetching Bland.ai status:', blandError)
