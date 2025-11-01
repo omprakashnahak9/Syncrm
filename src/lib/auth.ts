@@ -13,10 +13,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
+          console.error("Missing credentials")
           return null
         }
 
         try {
+          console.log("=== AUTH DEBUG ===")
+          console.log("Attempting to authenticate:", credentials.email)
+          console.log("Supabase URL:", process.env.NEXT_PUBLIC_SUPABASE_URL)
+          console.log("Service Role Key configured:", !!process.env.SUPABASE_SERVICE_ROLE_KEY)
+          
           // Use Supabase client instead of Prisma
           const { data: user, error } = await supabaseAdmin
             .from('User')
@@ -24,19 +30,39 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             .eq('email', credentials.email as string)
             .single()
 
-          if (error || !user || !user.password) {
-            console.error("User not found:", error?.message)
+          if (error) {
+            console.error("=== SUPABASE ERROR ===")
+            console.error("Error code:", error.code)
+            console.error("Error message:", error.message)
+            console.error("Error details:", error.details)
+            console.error("Error hint:", error.hint)
+            console.error("=====================")
             return null
           }
 
+          if (!user) {
+            console.error("User not found in database:", credentials.email)
+            return null
+          }
+
+          if (!user.password) {
+            console.error("User has no password set:", credentials.email)
+            return null
+          }
+
+          console.log("User found, verifying password...")
           const isPasswordValid = await bcrypt.compare(
             credentials.password as string,
             user.password
           )
 
           if (!isPasswordValid) {
+            console.error("Invalid password for user:", credentials.email)
             return null
           }
+
+          console.log("Authentication successful for:", credentials.email)
+          console.log("==================")
 
           return {
             id: user.id,
@@ -45,7 +71,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             role: user.role,
           }
         } catch (error) {
-          console.error("Auth error:", error)
+          console.error("=== AUTH EXCEPTION ===")
+          console.error("Error type:", error instanceof Error ? error.constructor.name : typeof error)
+          console.error("Error message:", error instanceof Error ? error.message : String(error))
+          console.error("Full error:", error)
+          console.error("=====================")
           return null
         }
       }

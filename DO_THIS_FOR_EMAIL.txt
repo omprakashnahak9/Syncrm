@@ -1,0 +1,52 @@
+═══════════════════════════════════════════════════════════════
+  EMAIL AUTOMATION - WHAT YOU NEED TO DO NOW
+═══════════════════════════════════════════════════════════════
+
+The error you're seeing is NORMAL. The browser can't run SQL directly.
+
+HERE'S WHAT TO DO:
+═══════════════════════════════════════════════════════════════
+
+1. Open this link:
+   https://supabase.com/dashboard/project/jdzppxorrzutobcflobt/sql/new
+
+2. Copy this SQL:
+
+   ALTER TABLE "AICall" 
+   ADD COLUMN IF NOT EXISTS "emailSent" BOOLEAN DEFAULT FALSE,
+   ADD COLUMN IF NOT EXISTS "emailSentAt" TIMESTAMP(3);
+   
+   CREATE INDEX IF NOT EXISTS "AICall_emailSent_idx" ON "AICall"("emailSent");
+
+3. Paste it in the SQL Editor
+
+4. Click "Run" button
+
+5. Done! ✅
+
+═══════════════════════════════════════════════════════════════
+
+VERIFY IT WORKED:
+═══════════════════════════════════════════════════════════════
+
+Open: http://localhost:3000/add-email-tracking.html
+Click: "Check if Fields Exist"
+Should show: "✓ Fields Exist" in green
+
+═══════════════════════════════════════════════════════════════
+
+THEN YOU CAN:
+═══════════════════════════════════════════════════════════════
+
+✓ Open any completed call
+✓ Click "Send Follow-up Email" button
+✓ Professional email sent automatically
+✓ Includes summary + next steps
+✓ Tracks when email was sent
+
+═══════════════════════════════════════════════════════════════
+
+That's literally all you need to do. Just run that SQL in Supabase.
+The rest is already set up and working.
+
+═══════════════════════════════════════════════════════════════

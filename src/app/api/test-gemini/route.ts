@@ -1,47 +1,157 @@
 import { NextResponse } from "next/server"
-import { analyzeCallSummary } from "@/lib/gemini"
+import { GoogleGenerativeAI } from "@google/generative-ai"
 
 export async function GET() {
   try {
-    console.log('Testing Gemini API...');
-    console.log('GEMINI_API_KEY exists:', !!process.env.GEMINI_API_KEY);
-    console.log('GEMINI_API_KEY length:', process.env.GEMINI_API_KEY?.length);
+    // Check if API key is configured
+    const apiKey = process.env.GEMINI_API_KEY
     
-    const testSummary = "Customer called about social media services. They expressed interest in our packages and asked about pricing. The conversation was positive and they want to schedule a follow-up call next week.";
+    if (!apiKey) {
+      return NextResponse.json({
+        success: false,
+        error: "GEMINI_API_KEY is not configured",
+        hint: "Add GEMINI_API_KEY to your .env.local file"
+      }, { status: 500 })
+    }
+
+    console.log('🔑 Gemini API Key configured:', apiKey.substring(0, 10) + '...')
+
+    // Initialize Gemini AI
+    const genAI = new GoogleGenerativeAI(apiKey)
     
-    const testTranscript = `AI: Hello, this is Sarah from Bytix Company. How can I help you today?
-Human: Hi, I'm interested in your social media management services.
-AI: Great! We offer comprehensive packages including content creation, scheduling, and analytics. What's your current situation?
-Human: We're a small business looking to grow our online presence. What are your prices?
-AI: Our packages start at $500/month. Would you like me to send you detailed information?
-Human: Yes, please. Can we schedule a call next week to discuss this further?
-AI: Absolutely! I'll send you an email with our packages and we can set up a call. Thank you!`;
-    
-    const result = await analyzeCallSummary(testSummary, testTranscript, {
-      callId: 'test-123',
-      duration: '3m 45s',
-      status: 'completed',
-      answeredBy: 'human',
-      callSuccessful: true,
-      phoneNumber: '+1234567890',
-      task: 'Introduce social media services',
-      leadInfo: {
-        name: 'Test Customer',
-        currentStatus: 'new'
+    // Try different model names in order of preference
+    // Based on actual available models from the API
+    const modelsToTry = [
+      'models/gemini-2.5-flash',           // Stable, fast (recommended)
+      'models/gemini-flash-latest',        // Always latest flash
+      'models/gemini-2.5-pro',             // Stable, powerful
+      'models/gemini-pro-latest',          // Always latest pro
+      'models/gemini-2.0-flash',           // Fallback to 2.0
+      'models/gemini-2.0-flash-001'        // Specific 2.0 version
+    ]
+
+    let workingModel = null
+    let testResponse = null
+    let lastError = null
+
+    console.log('🤖 Testing Gemini AI models...')
+
+    for (const modelName of modelsToTry) {
+      try {
+        console.log(`Trying model: ${modelName}...`)
+        const model = genAI.getGenerativeModel({ model: modelName })
+        const prompt = "Say 'Hello! Gemini AI is working correctly!' and nothing else."
+        const result = await model.generateContent(prompt)
+        const response = result.response
+        const text = response.text()
+        
+        console.log(`✅ Success with model: ${modelName}`)
+        workingModel = modelName
+        testResponse = text
+        break
+      } catch (error) {
+        console.log(`❌ Model ${modelName} failed:`, error instanceof Error ? error.message : String(error))
+        lastError = error
+        continue
       }
-    });
-    
+    }
+
+    if (!workingModel) {
+      throw new Error(`None of the models worked. Last error: ${lastError instanceof Error ? lastError.message : String(lastError)}`)
+    }
+
     return NextResponse.json({
       success: true,
-      message: 'Gemini API is working!',
-      analysis: result
-    });
+      message: "Gemini AI is working correctly!",
+      apiKeyConfigured: true,
+      apiKeyPreview: apiKey.substring(0, 10) + '...',
+      testResponse,
+      model: workingModel,
+      modelsAttempted: modelsToTry,
+      timestamp: new Date().toISOString()
+    })
+
   } catch (error) {
-    console.error('Gemini test failed:', error);
+    console.error("❌ Gemini AI test error:", error)
+    
     return NextResponse.json({
       success: false,
       error: error instanceof Error ? error.message : String(error),
-      details: error
-    }, { status: 500 });
+      details: error instanceof Error ? error.stack : undefined,
+      hint: "Check if your GEMINI_API_KEY is valid and has proper permissions"
+    }, { status: 500 })
+  }
+}
+
+// POST endpoint for custom test prompts
+export async function POST(request: Request) {
+  try {
+    const { prompt } = await request.json()
+
+    if (!prompt) {
+      return NextResponse.json({
+        success: false,
+        error: "Prompt is required"
+      }, { status: 400 })
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY
+    
+    if (!apiKey) {
+      return NextResponse.json({
+        success: false,
+        error: "GEMINI_API_KEY is not configured"
+      }, { status: 500 })
+    }
+
+    const genAI = new GoogleGenerativeAI(apiKey)
+    
+    // Try different models
+    const modelsToTry = [
+      'models/gemini-2.5-flash',
+      'models/gemini-flash-latest',
+      'models/gemini-2.5-pro',
+      'models/gemini-2.0-flash'
+    ]
+
+    let workingModel = null
+    let responseText = null
+
+    console.log('🤖 Testing custom prompt:', prompt)
+
+    for (const modelName of modelsToTry) {
+      try {
+        const model = genAI.getGenerativeModel({ model: modelName })
+        const result = await model.generateContent(prompt)
+        const response = result.response
+        responseText = response.text()
+        workingModel = modelName
+        break
+      } catch (error) {
+        continue
+      }
+    }
+
+    if (!workingModel) {
+      throw new Error('No working model found')
+    }
+
+    console.log('✅ Response:', responseText)
+
+    return NextResponse.json({
+      success: true,
+      prompt,
+      response: responseText,
+      model: workingModel,
+      timestamp: new Date().toISOString()
+    })
+
+  } catch (error) {
+    console.error("❌ Custom prompt error:", error)
+    
+    return NextResponse.json({
+      success: false,
+      error: error instanceof Error ? error.message : String(error)
+    }, { status: 500 })
   }
 }

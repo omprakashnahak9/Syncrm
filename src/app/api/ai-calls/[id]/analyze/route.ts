@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { supabaseAdmin } from "@/lib/supabase"
-import { analyzeCallSummary } from "@/lib/gemini"
+import { GoogleGenerativeAI } from "@google/generative-ai"
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '')
 
 export async function POST(
   request: NextRequest,
@@ -9,216 +11,201 @@ export async function POST(
 ) {
   try {
     const { id } = await params
+    const session = await auth()
     
-    // Check if this is an internal call (from webhook/sync) or external
-    const isInternalCall = request.headers.get('x-internal-call') === 'true';
-    
-    let userId: string | undefined;
-    
-    if (!isInternalCall) {
-      const session = await auth();
-      if (!session?.user?.id) {
-        return NextResponse.json(
-          { error: "Unauthorized" },
-          { status: 401 }
-        );
-      }
-      userId = session.user.id;
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401 }
+      )
     }
 
     // Get call from database
-    let query = supabaseAdmin
+    const { data: call, error } = await supabaseAdmin
       .from('AICall')
-      .select(`
-        *,
-        Lead:leadId (*)
-      `)
-      .eq('id', id);
-    
-    // Only filter by userId if this is an external call
-    if (userId) {
-      query = query.eq('userId', userId);
-    }
-    
-    const { data: call, error } = await query.single();
+      .select('*')
+      .eq('id', id)
+      .eq('userId', session.user.id)
+      .single()
 
     if (error || !call) {
-      console.error('Call query failed:', { 
-        callId: id, 
-        userId, 
-        error: error?.message,
-        code: error?.code 
-      });
-      
-      // Check if call exists without userId filter
-      if (userId) {
-        const { data: callCheck } = await supabaseAdmin
-          .from('AICall')
-          .select('id, userId')
-          .eq('id', id)
-          .single();
-        
-        if (callCheck) {
-          console.error('Call exists but userId mismatch:', {
-            callUserId: callCheck.userId,
-            sessionUserId: userId,
-            match: callCheck.userId === userId
-          });
-        }
-      }
-      
+      console.error('Call not found:', error)
       return NextResponse.json(
-        { error: "Call not found or access denied" },
+        { error: "Call not found" },
         { status: 404 }
       )
     }
 
-    if (!call.summary && !call.transcript) {
+    console.log('=== CALL DATA FOR ANALYSIS ===')
+    console.log('Call ID:', call.id)
+    console.log('Has summary:', !!call.summary)
+    console.log('Summary length:', call.summary?.length || 0)
+    console.log('Summary preview:', call.summary?.substring(0, 100) || 'NONE')
+    console.log('===============================')
+
+    // Get transcript for more context
+    const { data: transcripts } = await supabaseAdmin
+      .from('CallTranscript')
+      .select('*')
+      .eq('callId', id)
+      .order('sequenceNumber', { ascending: true })
+
+    const transcriptText = transcripts
+      ?.map(t => `${t.speaker === 'ai' ? 'AI' : 'Human'}: ${t.text}`)
+      .join('\n') || ''
+
+    console.log('=== TRANSCRIPT DATA ===')
+    console.log('Transcript count:', transcripts?.length || 0)
+    console.log('Transcript text length:', transcriptText.length)
+    console.log('Transcript preview:', transcriptText.substring(0, 100) || 'NONE')
+    console.log('=======================')
+
+    // Check if we have either summary or transcript
+    if (!call.summary && !transcriptText) {
+      console.error('❌ No data available for analysis')
       return NextResponse.json(
-        { error: "No summary or transcript available for analysis" },
+        { 
+          error: "No summary or transcript available to analyze",
+          debug: {
+            hasSummary: !!call.summary,
+            hasTranscript: !!transcriptText,
+            transcriptCount: transcripts?.length || 0
+          }
+        },
         { status: 400 }
       )
     }
 
-    // Prepare comprehensive call information for Gemini
-    const callInfo = {
-      callId: call.blandCallId,
-      duration: call.callLength ? `${Math.floor(call.callLength / 60)}m ${call.callLength % 60}s` : 'Unknown',
-      status: call.status,
-      answeredBy: call.answeredBy || 'Unknown',
-      callSuccessful: call.callSuccessful,
-      phoneNumber: call.phoneNumber,
-      task: call.task,
-      summary: call.summary,
-      leadInfo: call.Lead ? {
-        name: call.Lead.fullName || call.Lead.name || 'Unknown',
-        currentStatus: call.Lead.status
-      } : null
-    };
+    console.log('✅ Proceeding with analysis...')
 
-    // Get transcript text
-    let transcriptText = '';
-    if (call.transcript) {
-      if (Array.isArray(call.transcript)) {
-        transcriptText = call.transcript
-          .map((entry: any) => `${entry.user || entry.speaker || 'Speaker'}: ${entry.text || entry.message || entry.content}`)
-          .join('\n');
-      } else if (typeof call.transcript === 'string') {
-        transcriptText = call.transcript;
+    // Use Gemini to analyze the call - try different models
+    const modelsToTry = [
+      'models/gemini-2.5-flash',      // Stable, fast (recommended)
+      'models/gemini-flash-latest',   // Always latest
+      'models/gemini-2.5-pro',        // More powerful
+      'models/gemini-2.0-flash'       // Fallback
+    ]
+    
+    let model = null
+    for (const modelName of modelsToTry) {
+      try {
+        model = genAI.getGenerativeModel({ model: modelName })
+        break
+      } catch {
+        continue
       }
     }
+    
+    if (!model) {
+      return NextResponse.json(
+        { error: "No working Gemini model found" },
+        { status: 500 }
+      )
+    }
 
-    // Analyze with Gemini AI - pass all call details
-    const analysis = await analyzeCallSummary(
-      call.summary || 'No summary available',
-      transcriptText,
-      callInfo
-    )
+    const prompt = `Analyze this sales/outreach call and provide a structured analysis.
 
-    // Store full analysis in JSONB field
-    const analysisData = {
-      sentiment: analysis.sentiment,
-      keyPoints: analysis.keyInsights,
-      actionItems: analysis.nextSteps,
-      callQuality: analysis.leadQuality,
-      customerInterest: `${analysis.interestLevel}/10 - ${analysis.conversionProbability}% conversion probability`,
-      nextSteps: analysis.nextSteps,
-    };
+${call.summary ? `CALL SUMMARY:\n${call.summary}\n` : ''}
 
-    // Update call with analysis
-    await supabaseAdmin
+${transcriptText ? `FULL TRANSCRIPT:\n${transcriptText}\n` : ''}
+
+${!call.summary && !transcriptText ? 'ERROR: No data available to analyze' : ''}
+
+Based on the summary and transcript, provide a JSON response with the following structure:
+{
+  "callSuccessful": boolean (true if the call achieved its objective - e.g., scheduled meeting, got commitment, expressed interest, provided contact info),
+  "userEngaged": boolean (true if the user actively participated, asked questions, or showed interest),
+  "userSentiment": "positive" | "neutral" | "negative" (overall tone and attitude of the user),
+  "nextSteps": ["step 1", "step 2", ...] (array of recommended follow-up actions),
+  "keyInsights": ["insight 1", "insight 2", ...] (important takeaways from the call),
+  "reasoning": "brief explanation of the analysis"
+}
+
+IMPORTANT: 
+- Be generous with "callSuccessful" - if the user showed ANY interest, agreed to anything, or provided contact info, mark as true
+- "userEngaged" should be true if they responded meaningfully, not just yes/no answers
+- Consider the context: expressing interest, agreeing to receive info, or scheduling a session = successful call
+- Return ONLY valid JSON, no markdown or extra text`
+
+    const result = await model.generateContent(prompt)
+    const response = result.response
+    const text = response.text()
+
+    // Parse the JSON response
+    let analysis
+    try {
+      // Remove markdown code blocks if present
+      const jsonText = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim()
+      analysis = JSON.parse(jsonText)
+    } catch (parseError) {
+      console.error('Failed to parse AI response:', text)
+      return NextResponse.json(
+        { error: "Failed to parse AI analysis", details: text },
+        { status: 500 }
+      )
+    }
+
+    // Update the call with the new analysis
+    // Convert nextSteps array to a simple string to avoid array type issues
+    const nextStepsText = Array.isArray(analysis.nextSteps) 
+      ? analysis.nextSteps.join('\n')
+      : (analysis.nextSteps || null)
+
+    console.log('Updating database with analysis:', {
+      callSuccessful: analysis.callSuccessful,
+      userEngaged: analysis.userEngaged,
+      userSentiment: analysis.userSentiment,
+      nextStepsType: typeof nextStepsText,
+      nextStepsPreview: nextStepsText?.substring(0, 50)
+    })
+
+    const { data: updatedCall, error: updateError } = await supabaseAdmin
       .from('AICall')
       .update({
-        analysis: analysisData,
-        callSuccessful: analysis.conversionProbability > 50,
-        userEngaged: analysis.interestLevel >= 6,
-        userSentiment: analysis.sentiment,
-        nextSteps: analysis.nextSteps,
+        callSuccessful: analysis.callSuccessful,
+        userEngaged: analysis.userEngaged,
+        userSentiment: analysis.userSentiment,
+        nextSteps: nextStepsText,
         updatedAt: new Date().toISOString()
       })
       .eq('id', id)
+      .select()
+      .single()
 
-    // Update lead status if recommended
-    if (call.Lead && analysis.recommendedStatus !== call.Lead.status) {
-      await supabaseAdmin
-        .from('Lead')
-        .update({
-          status: analysis.recommendedStatus,
-          updatedAt: new Date().toISOString()
-        })
-        .eq('id', call.leadId)
-
-      // Log activity
-      await supabaseAdmin
-        .from('ActivityLog')
-        .insert({
-          userId: call.userId,
-          type: 'Lead Status Updated',
-          description: `AI analysis updated lead status to "${analysis.recommendedStatus}"`,
-          entityType: 'lead',
-          entityId: call.leadId
-        })
-    }
-
-    // Auto-create Notion-like note with call details
-    if (call.leadId) {
-      const noteContent = `AI Call Summary - ${new Date().toLocaleString()}
-
-Call Information
-Phone Number: ${call.phoneNumber}
-Duration: ${call.callLength ? `${Math.floor(call.callLength / 60)} minutes ${call.callLength % 60} seconds` : 'Not available'}
-Call Status: ${call.status === 'completed' ? 'Completed' : call.status}
-Answered By: ${call.answeredBy === 'human' ? 'Human' : call.answeredBy || 'Unknown'}
-
-AI-Powered Analysis
-
-Overall Assessment
-- Customer Sentiment: ${analysis.sentiment === 'positive' ? 'Positive' : analysis.sentiment === 'negative' ? 'Negative' : 'Neutral'}
-- Lead Quality: ${analysis.leadQuality === 'hot' ? 'Hot Lead' : analysis.leadQuality === 'warm' ? 'Warm Lead' : 'Cold Lead'}
-- Interest Level: ${analysis.interestLevel}/10 ${analysis.interestLevel >= 7 ? '(High Interest)' : analysis.interestLevel >= 4 ? '(Moderate Interest)' : '(Low Interest)'}
-- Conversion Probability: ${analysis.conversionProbability}% ${analysis.conversionProbability >= 70 ? '(Excellent)' : analysis.conversionProbability >= 40 ? '(Good)' : '(Needs Work)'}
-- Urgency Level: ${analysis.urgency === 'high' ? 'High Priority' : analysis.urgency === 'medium' ? 'Medium Priority' : 'Low Priority'}
-
-Call Summary
-${call.summary || 'No summary available'}
-
-Key Insights
-${analysis.keyInsights && analysis.keyInsights.length > 0 && analysis.keyInsights[0] !== 'Analysis unavailable' 
-  ? analysis.keyInsights.map((insight, i) => `${i + 1}. ${insight}`).join('\n')
-  : 'The call was brief and ended before detailed insights could be gathered. The customer acknowledged the introduction but the conversation was cut short.'}
-
-Recommended Next Steps
-${analysis.nextSteps.map((step, i) => `${i + 1}. ${step}`).join('\n')}
-
-Recommended Lead Status
-Update Status To: ${analysis.recommendedStatus.charAt(0).toUpperCase() + analysis.recommendedStatus.slice(1)}
-
-Auto-generated by AI analysis on ${new Date().toLocaleString()}`
-
-      await supabaseAdmin
-        .from('LeadNote')
-        .insert({
-          leadId: call.leadId,
-          userId: call.userId,
-          title: `AI Call Analysis - ${new Date().toLocaleDateString()}`,
-          content: noteContent,
-          type: 'call_summary',
-          isPinned: true,
-          tags: ['ai-analysis', 'call-summary', analysis.leadQuality]
-        })
+    if (updateError) {
+      console.error('Error updating call analysis:', updateError)
+      console.error('Update error details:', {
+        code: updateError.code,
+        message: updateError.message,
+        details: updateError.details,
+        hint: updateError.hint
+      })
+      return NextResponse.json(
+        { 
+          error: "Failed to update call analysis",
+          details: updateError.message,
+          code: updateError.code
+        },
+        { status: 500 }
+      )
     }
 
     return NextResponse.json({
       success: true,
-      analysis,
-      statusUpdated: analysis.recommendedStatus !== call.Lead?.status,
-      noteCreated: !!call.leadId
+      analysis: {
+        ...analysis,
+        callId: id
+      },
+      call: updatedCall
     })
 
   } catch (error) {
-    console.error("AI analysis error:", error)
+    console.error("Analyze call error:", error)
     return NextResponse.json(
-      { error: "Internal server error" },
+      { 
+        error: "Internal server error",
+        details: error instanceof Error ? error.message : String(error)
+      },
       { status: 500 }
     )
   }

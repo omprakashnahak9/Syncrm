@@ -1,0 +1,30 @@
+═══════════════════════════════════════════════════════════
+  🚀 FIX: "Failed to save notes" - DO THIS NOW
+═══════════════════════════════════════════════════════════
+
+STEP 1: Open Supabase SQL Editor
+→ https://supabase.com/dashboard
+→ Your Project → SQL Editor → New Query
+
+STEP 2: Copy and paste this SQL:
+
+ALTER TABLE "AICall" ADD COLUMN "notes" TEXT;
+
+STEP 3: Click "Run" (or press Ctrl+Enter)
+
+STEP 4: Wait 1 minute for cache to refresh
+(Or go to Settings → API → "Reload schema cache")
+
+STEP 5: Test it!
+→ Refresh your app
+→ Open any AI call details
+→ Add notes and click "Save Notes"
+→ Should work! ✅
+
+═══════════════════════════════════════════════════════════
+
+That's it! Just one SQL command.
+
+For more details, see: FIX_NOW.md or CURRENT_STATUS.md
+
+═══════════════════════════════════════════════════════════

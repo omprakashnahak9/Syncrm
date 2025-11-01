@@ -39,28 +39,11 @@ export const sidebarMenus = {
       title: "Leads",
       url: "/dashboard/leads",
       icon: HandCoins,
-      items: [
-        {
-          title: "All Leads",
-          url: "/dashboard/leads",
-        },
-      ],
     },
     {
       title: "AI Calls",
       url: "/dashboard/ai-calls",
       icon: Bot,
-      items: [
-        {
-          title: "All Calls",
-          url: "/dashboard/ai-calls",
-        },
-      ],
-    },
-    {
-      title: "Notes",
-      url: "/dashboard/notes",
-      icon: StickyNote,
     },
     {
       title: "Products",

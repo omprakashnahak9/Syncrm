@@ -30,21 +30,49 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '20')
     const offset = parseInt(searchParams.get('offset') || '0')
 
-    const { data: calls, error } = await supabaseAdmin
-      .from('AICall')
-      .select(`
-        *,
-        Lead:leadId (name, company),
-        Customer:customerId (name, company)
-      `)
-      .eq('userId', session.user.id)
-      .order('createdAt', { ascending: false })
-      .range(offset, offset + limit - 1)
+    // First, try to fetch calls with joins
+    let calls: any[] = []
+    let error: any = null
+
+    try {
+      const result = await supabaseAdmin
+        .from('AICall')
+        .select(`
+          *,
+          Lead:leadId (name, company),
+          Customer:customerId (name, company)
+        `)
+        .eq('userId', session.user.id)
+        .order('createdAt', { ascending: false })
+        .range(offset, offset + limit - 1)
+
+      calls = result.data || []
+      error = result.error
+    } catch (joinError) {
+      console.warn('Failed to fetch with joins, trying without:', joinError)
+      
+      // Fallback: fetch without joins
+      const result = await supabaseAdmin
+        .from('AICall')
+        .select('*')
+        .eq('userId', session.user.id)
+        .order('createdAt', { ascending: false })
+        .range(offset, offset + limit - 1)
+
+      calls = result.data || []
+      error = result.error
+    }
 
     if (error) {
       console.error('Error fetching AI calls:', error)
       return NextResponse.json(
-        { error: "Failed to fetch AI calls" },
+        { 
+          error: "Failed to fetch AI calls",
+          message: error.message,
+          details: error.details || error.hint || String(error),
+          hint: error.hint,
+          code: error.code
+        },
         { status: 500 }
       )
     }
@@ -55,9 +83,18 @@ export async function GET(request: NextRequest) {
     })
 
   } catch (error) {
-    console.error("AI Calls API error:", error)
+    console.error("=== AI CALLS API ERROR ===")
+    console.error("Error type:", error instanceof Error ? error.constructor.name : typeof error)
+    console.error("Error message:", error instanceof Error ? error.message : String(error))
+    console.error("Full error:", error)
+    console.error("=========================")
+    
     return NextResponse.json(
-      { error: "Internal server error" },
+      { 
+        error: "Internal server error",
+        message: error instanceof Error ? error.message : String(error),
+        details: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      },
       { status: 500 }
     )
   }
@@ -175,7 +212,18 @@ export async function POST(request: NextRequest) {
     }
 
     // Initiate call with Bland.ai
+    console.log('=== AI CALL INITIATION DEBUG ===');
+    console.log('User ID:', session.user.id);
+    console.log('Phone Number:', validatedData.phoneNumber);
+    console.log('Lead ID:', validatedData.leadId);
+    console.log('Template:', templateName);
+    console.log('Webhook URL:', webhookUrl || 'Not configured (HTTP only)');
+    console.log('BLAND_AI_API_KEY configured:', !!process.env.BLAND_AI_API_KEY);
+    console.log('================================');
+    
     const blandResponse = await blandAI.initiateCall(callRequest)
+    
+    console.log('Bland.ai response:', blandResponse);
 
     // Save call record to database
     const { data: aiCall, error: dbError } = await supabaseAdmin
@@ -228,15 +276,24 @@ export async function POST(request: NextRequest) {
 
   } catch (error) {
     if (error instanceof z.ZodError) {
+      console.error('Validation error:', error.errors);
       return NextResponse.json(
         { error: "Invalid input", details: error.errors },
         { status: 400 }
       )
     }
 
-    console.error("Initiate AI call error:", error)
+    console.error("=== AI CALL ERROR ===");
+    console.error("Error type:", error instanceof Error ? error.constructor.name : typeof error);
+    console.error("Error message:", error instanceof Error ? error.message : String(error));
+    console.error("Full error:", error);
+    console.error("=====================");
+    
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Internal server error" },
+      { 
+        error: error instanceof Error ? error.message : "Internal server error",
+        details: process.env.NODE_ENV === 'development' ? String(error) : undefined
+      },
       { status: 500 }
     )
   }

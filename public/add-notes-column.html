@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Add Notes Column - Quick Fix</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .card {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 600px;
+            width: 100%;
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 { font-size: 24px; margin-bottom: 8px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .content { padding: 30px; }
+        .status {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin-bottom: 25px;
+            border-radius: 4px;
+        }
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 8px 0;
+            font-size: 14px;
+        }
+        .status-item .icon {
+            font-size: 18px;
+            width: 24px;
+            text-align: center;
+        }
+        .sql-box {
+            background: #1e1e1e;
+            color: #4ec9b0;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            position: relative;
+            font-family: 'Courier New', monospace;
+            font-size: 16px;
+            font-weight: 500;
+        }
+        .copy-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: #667eea;
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.3s;
+        }
+        .copy-btn:hover { background: #5568d3; transform: translateY(-1px); }
+        .copy-btn:active { transform: translateY(0); }
+        .steps {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+        .steps h3 {
+            color: #667eea;
+            font-size: 16px;
+            margin-bottom: 15px;
+        }
+        .step {
+            display: flex;
+            gap: 12px;
+            margin: 12px 0;
+            font-size: 14px;
+        }
+        .step-num {
+            background: #667eea;
+            color: white;
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 12px;
+            flex-shrink: 0;
+        }
+        .btn {
+            display: block;
+            width: 100%;
+            padding: 14px;
+            background: #667eea;
+            color: white;
+            text-align: center;
+            text-decoration: none;
+            border-radius: 8px;
+            font-weight: 600;
+            margin: 10px 0;
+            transition: all 0.3s;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        .btn:hover { background: #5568d3; transform: translateY(-2px); }
+        .btn-secondary { background: #6c757d; }
+        .btn-secondary:hover { background: #5a6268; }
+        .success {
+            background: #d4edda;
+            border-left: 4px solid #28a745;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 20px;
+            font-size: 14px;
+            color: #155724;
+        }
+        .timer {
+            text-align: center;
+            padding: 15px;
+            background: #e7f3ff;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-size: 14px;
+            color: #004085;
+        }
+        .timer strong { font-size: 18px; color: #667eea; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="header">
+            <h1>🔧 Add Notes Column</h1>
+            <p>Quick fix for "Failed to save notes" error</p>
+        </div>
+        
+        <div class="content">
+            <div class="status">
+                <div class="status-item">
+                    <span class="icon">✅</span>
+                    <span>AICall table exists</span>
+                </div>
+                <div class="status-item">
+                    <span class="icon">❌</span>
+                    <span><strong>notes</strong> column is missing</span>
+                </div>
+                <div class="status-item">
+                    <span class="icon">⚠️</span>
+                    <span>Schema cache needs refresh</span>
+                </div>
+            </div>
+
+            <div class="steps">
+                <h3>📋 Quick Steps</h3>
+                <div class="step">
+                    <div class="step-num">1</div>
+                    <div>Copy the SQL below</div>
+                </div>
+                <div class="step">
+                    <div class="step-num">2</div>
+                    <div>Open Supabase SQL Editor</div>
+                </div>
+                <div class="step">
+                    <div class="step-num">3</div>
+                    <div>Paste and run the SQL</div>
+                </div>
+                <div class="step">
+                    <div class="step-num">4</div>
+                    <div>Wait 1 minute or refresh cache</div>
+                </div>
+            </div>
+
+            <div class="sql-box">
+                <button class="copy-btn" onclick="copySql()">Copy SQL</button>
+                <div id="sql-code">ALTER TABLE "AICall" ADD COLUMN "notes" TEXT;</div>
+            </div>
+
+            <a href="https://supabase.com/dashboard" target="_blank" class="btn">
+                🚀 Open Supabase Dashboard
+            </a>
+
+            <div class="timer">
+                ⏱️ After running the SQL, wait <strong>1 minute</strong> for the schema cache to refresh
+            </div>
+
+            <div class="success">
+                <strong>✅ After the fix:</strong><br>
+                Refresh your app, open any AI call details, add notes, and click "Save Notes". It should work!
+            </div>
+
+            <a href="/api/check-schema" target="_blank" class="btn btn-secondary">
+                🔍 Check Schema Status
+            </a>
+        </div>
+    </div>
+
+    <script>
+        function copySql() {
+            const sqlCode = document.getElementById('sql-code').textContent;
+            navigator.clipboard.writeText(sqlCode).then(() => {
+                const btn = document.querySelector('.copy-btn');
+                btn.textContent = '✓ Copied!';
+                btn.style.background = '#28a745';
+                setTimeout(() => {
+                    btn.textContent = 'Copy SQL';
+                    btn.style.background = '#667eea';
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

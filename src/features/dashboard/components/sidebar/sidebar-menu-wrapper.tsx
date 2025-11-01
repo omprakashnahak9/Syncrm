@@ -29,6 +29,7 @@ import { SidebarSubmenuWrapper } from "./sidebar-submenu-wrapper";
  * @property {string} item.title - Title of the navigation item
  * @property {string} item.url - URL for the navigation item
  * @property {LucideIcon} item.icon - Icon component for the navigation item
+ * @property {boolean} [item.isActive] - Whether the navigation item itself is active
  * @property {Object[]} [item.items] - Optional sub-items for the navigation item
  * @property {string} item.items[].title - Title of the sub-item
  * @property {string} item.items[].url - URL for the sub-item
@@ -39,6 +40,7 @@ type Props = {
     title: string;
     url: string;
     icon: LucideIcon;
+    isActive?: boolean;
     items?: {
       title: string;
       url: string;
@@ -59,6 +61,7 @@ export function SidebarMenuWrapper({ item }: Props) {
   const { state, isMobile } = useSidebar();
 
   const isSubmenuActive = item.items?.some((item) => item.isActive);
+  const isActive = item.isActive || isSubmenuActive;
 
   const isPopover = state === "collapsed" && !isMobile;
 
@@ -71,13 +74,13 @@ export function SidebarMenuWrapper({ item }: Props) {
             asChild
             className={cn(
               "cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4",
-              isSubmenuActive && "font-bold",
+              isActive && "font-bold underline underline-offset-4 bg-sidebar-accent",
             )}
             aria-label={item.title}
           >
             <a href={item.url}>
               <item.icon
-                strokeWidth={isSubmenuActive ? 2.5 : 1.8}
+                strokeWidth={isActive ? 2.5 : 1.8}
                 aria-hidden="true"
               />
               <span className="text-sm text-balance">{item.title}</span>
@@ -95,14 +98,14 @@ export function SidebarMenuWrapper({ item }: Props) {
               <SidebarMenuButton
                 className={cn(
                   "cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4 active:bg-transparent data-[state=open]:hover:bg-transparent",
-                  isSubmenuActive && "font-bold",
+                  isActive && "font-bold underline underline-offset-4 bg-sidebar-accent",
                 )}
                 aria-label={item.title}
                 aria-expanded="false"
                 aria-haspopup="true"
               >
                 <item.icon
-                  strokeWidth={isSubmenuActive ? 2.5 : 1.8}
+                  strokeWidth={isActive ? 2.5 : 1.8}
                   aria-hidden="true"
                 />
                 <span className="text-sm text-balance">{item.title}</span>
@@ -120,12 +123,12 @@ export function SidebarMenuWrapper({ item }: Props) {
               <div
                 className={cn(
                   "flex items-center gap-2 border-b px-4 pb-2",
-                  isSubmenuActive && "font-bold",
+                  isActive && "font-bold underline underline-offset-4",
                 )}
               >
                 <item.icon
                   className="size-4"
-                  strokeWidth={isSubmenuActive ? 2.5 : 1.8}
+                  strokeWidth={isActive ? 2.5 : 1.8}
                   aria-hidden="true"
                 />
                 <span className="text-sm text-balance">{item.title}</span>
@@ -147,13 +150,13 @@ export function SidebarMenuWrapper({ item }: Props) {
           tooltip={item.title}
           className={cn(
             "cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4",
-            isSubmenuActive && "font-bold",
+            isActive && "font-bold underline underline-offset-4 bg-sidebar-accent",
           )}
           aria-label={item.title}
         >
           <a href={item.url}>
             <item.icon
-              strokeWidth={isSubmenuActive ? 2.5 : 1.8}
+              strokeWidth={isActive ? 2.5 : 1.8}
               aria-hidden="true"
             />
             <span>{item.title}</span>
@@ -170,14 +173,14 @@ export function SidebarMenuWrapper({ item }: Props) {
           tooltip={item.title}
           className={cn(
             "cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4 active:bg-transparent data-[state=open]:hover:bg-transparent",
-            isSubmenuActive && "font-bold",
+            isActive && "font-bold underline underline-offset-4 bg-sidebar-accent",
           )}
           aria-label={item.title}
           aria-expanded="false"
           aria-haspopup="true"
         >
           <item.icon
-            strokeWidth={isSubmenuActive ? 2.5 : 1.8}
+            strokeWidth={isActive ? 2.5 : 1.8}
             aria-hidden="true"
           />
           <span>{item.title}</span>

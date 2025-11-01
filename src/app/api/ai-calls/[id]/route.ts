@@ -188,8 +188,19 @@ export async function PUT(
       .single()
 
     if (error) {
+      console.error('Error updating call notes:', error)
+      console.error('Error code:', error.code)
+      console.error('Error message:', error.message)
+      console.error('Error details:', error.details)
+      console.error('Error hint:', error.hint)
+      
       return NextResponse.json(
-        { error: "Failed to update call" },
+        { 
+          error: "Failed to update call",
+          message: error.message,
+          details: error.details || error.hint,
+          code: error.code
+        },
         { status: 500 }
       )
     }

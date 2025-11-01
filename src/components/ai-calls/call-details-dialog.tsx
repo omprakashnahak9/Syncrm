@@ -21,9 +21,8 @@ import {
   XCircle,
   AlertCircle,
   Sparkles,
-  TrendingUp,
   Target,
-  Zap
+  Mail
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -47,6 +46,8 @@ interface CallDetails {
   userSentiment?: string
   nextSteps?: string
   notes?: string
+  emailSent?: boolean
+  emailSentAt?: string
   Lead?: { name: string; company: string; email: string }
   Customer?: { name: string; company: string; email: string }
   transcript: Array<{
@@ -64,6 +65,7 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
   const [notes, setNotes] = useState("")
   const [saving, setSaving] = useState(false)
   const [analyzing, setAnalyzing] = useState(false)
+  const [sendingEmail, setSendingEmail] = useState(false)
   const [aiAnalysis, setAiAnalysis] = useState<any>(null)
 
   useEffect(() => {
@@ -71,6 +73,28 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
       fetchCallDetails()
     }
   }, [callId, open])
+
+  // Auto-refresh for active calls
+  useEffect(() => {
+    if (!call || !open) return;
+
+    const isActive = ["queued", "ringing", "in-progress"].includes(call.status);
+
+    if (isActive) {
+      console.log("🔄 Starting auto-refresh for call details...");
+
+      const interval = setInterval(() => {
+        console.log("🔄 Auto-refreshing call details...");
+        fetchCallDetails();
+      }, 5000); // Refresh every 5 seconds
+
+      return () => {
+        console.log("⏹️  Stopping call details auto-refresh");
+        clearInterval(interval);
+      };
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [call?.status, open])
 
   const fetchCallDetails = async () => {
     if (!callId) return
@@ -118,6 +142,59 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
       toast.error("Failed to save notes")
     } finally {
       setSaving(false)
+    }
+  }
+
+  const analyzeCall = async () => {
+    if (!callId) return
+
+    setAnalyzing(true)
+    try {
+      const response = await fetch(`/api/ai-calls/${callId}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        toast.success("Call analyzed successfully!")
+        setAiAnalysis(data.analysis)
+        setCall(data.call)
+      } else {
+        toast.error(data.error || "Failed to analyze call")
+      }
+    } catch (error) {
+      console.error("Error analyzing call:", error)
+      toast.error("Failed to analyze call")
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
+  const sendFollowUpEmail = async () => {
+    if (!callId) return
+
+    setSendingEmail(true)
+    try {
+      const response = await fetch(`/api/ai-calls/${callId}/send-email`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        toast.success(`Follow-up email sent to ${data.sentTo}`)
+        fetchCallDetails() // Refresh to show email sent status
+      } else {
+        toast.error(data.error || "Failed to send email")
+      }
+    } catch (error) {
+      console.error("Error sending email:", error)
+      toast.error("Failed to send email")
+    } finally {
+      setSendingEmail(false)
     }
   }
 
@@ -220,28 +297,6 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
                 <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
                 Refresh
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={async () => {
-                  if (!callId) return
-                  try {
-                    const response = await fetch(`/api/ai-calls/debug/${callId}`)
-                    const data = await response.json()
-                    console.log('=== CALL DEBUG INFO ===')
-                    console.log('Database:', data.debug.databaseCall)
-                    console.log('Bland.ai Response:', data.debug.blandAiResponse)
-                    console.log('Recommendations:', data.debug.recommendations)
-                    console.log('======================')
-                    toast.success("Debug info logged to console (F12)")
-                  } catch (error) {
-                    console.error('Debug error:', error)
-                    toast.error("Failed to fetch debug info")
-                  }
-                }}
-              >
-                Debug
-              </Button>
             </div>
           </div>
         </DialogHeader>
@@ -294,12 +349,27 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
                 </>
               )}
 
+
+
               {/* Analysis */}
-              {(call.callSuccessful !== undefined || call.userEngaged !== undefined || call.userSentiment) && (
+              {(call.callSuccessful !== undefined || call.userEngaged !== undefined || call.userSentiment || call.summary) && (
                 <>
                   <Separator />
                   <div>
-                    <Label className="text-muted-foreground">Call Analysis</Label>
+                    <div className="flex items-center justify-between mb-3">
+                      <Label className="text-muted-foreground">Call Analysis</Label>
+                      {call.summary && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={analyzeCall}
+                          disabled={analyzing}
+                        >
+                          <Sparkles className={`h-4 w-4 mr-2 ${analyzing ? 'animate-spin' : ''}`} />
+                          {analyzing ? 'Analyzing...' : 'AI Re-analyze'}
+                        </Button>
+                      )}
+                    </div>
                     <div className="mt-2 grid grid-cols-3 gap-4">
                       {call.callSuccessful !== undefined && (
                         <div>
@@ -332,6 +402,13 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
                         </div>
                       )}
                     </div>
+                    {aiAnalysis && aiAnalysis.reasoning && (
+                      <div className="mt-3 p-3 bg-blue-50 dark:bg-blue-950/20 rounded-lg border border-blue-200 dark:border-blue-900">
+                        <p className="text-sm text-blue-900 dark:text-blue-100">
+                          <strong>AI Insight:</strong> {aiAnalysis.reasoning}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </>
               )}
@@ -341,8 +418,34 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
                 <>
                   <Separator />
                   <div>
-                    <Label className="text-muted-foreground">Summary</Label>
+                    <div className="flex items-center justify-between mb-2">
+                      <Label className="text-muted-foreground">Summary</Label>
+                      {(call.Lead?.email || call.Customer?.email) && !call.nextSteps && (
+                        <div className="flex items-center gap-2">
+                          {call.emailSent && (
+                            <Badge variant="default" className="gap-1">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Email Sent
+                            </Badge>
+                          )}
+                          <Button
+                            variant={call.emailSent ? "outline" : "default"}
+                            size="sm"
+                            onClick={sendFollowUpEmail}
+                            disabled={sendingEmail}
+                          >
+                            <Mail className={`h-4 w-4 mr-2 ${sendingEmail ? 'animate-pulse' : ''}`} />
+                            {sendingEmail ? 'Sending...' : call.emailSent ? 'Resend Email' : 'Send Follow-up Email'}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
                     <p className="mt-2 text-sm">{call.summary}</p>
+                    {(call.Lead?.email || call.Customer?.email) && !call.nextSteps && call.emailSent && call.emailSentAt && (
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Email sent on {new Date(call.emailSentAt).toLocaleString()}
+                      </p>
+                    )}
                   </div>
                 </>
               )}
@@ -352,8 +455,62 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
                 <>
                   <Separator />
                   <div>
-                    <Label className="text-muted-foreground">Next Steps</Label>
-                    <p className="mt-2 text-sm">{call.nextSteps}</p>
+                    <div className="flex items-center justify-between mb-2">
+                      <Label className="text-muted-foreground">Next Steps</Label>
+                      {(call.Lead?.email || call.Customer?.email) && call.summary && (
+                        <div className="flex items-center gap-2">
+                          {call.emailSent && (
+                            <Badge variant="default" className="gap-1">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Email Sent
+                            </Badge>
+                          )}
+                          <Button
+                            variant={call.emailSent ? "outline" : "default"}
+                            size="sm"
+                            onClick={sendFollowUpEmail}
+                            disabled={sendingEmail}
+                          >
+                            <Mail className={`h-4 w-4 mr-2 ${sendingEmail ? 'animate-pulse' : ''}`} />
+                            {sendingEmail ? 'Sending...' : call.emailSent ? 'Resend Email' : 'Send Follow-up Email'}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                    <div className="mt-2 space-y-2">
+                      {call.nextSteps.split('\n').map((step, index) => (
+                        <div key={index} className="flex items-start gap-2 text-sm">
+                          <span className="text-primary mt-0.5">•</span>
+                          <span>{step}</span>
+                        </div>
+                      ))}
+                    </div>
+                    {call.emailSent && call.emailSentAt && (
+                      <p className="text-xs text-muted-foreground mt-2">
+                        Email sent on {new Date(call.emailSentAt).toLocaleString()}
+                      </p>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {/* Key Insights from AI Analysis */}
+              {aiAnalysis?.keyInsights && aiAnalysis.keyInsights.length > 0 && (
+                <>
+                  <Separator />
+                  <div>
+                    <Label className="text-muted-foreground flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-purple-600" />
+                      Key Insights
+                    </Label>
+                    <div className="mt-2 space-y-2">
+                      {aiAnalysis.keyInsights.map((insight: string, index: number) => (
+                        <div key={index} className="flex items-start gap-2 text-sm p-2 bg-purple-50 dark:bg-purple-950/20 rounded border border-purple-200 dark:border-purple-900">
+                          <Target className="h-4 w-4 text-purple-600 mt-0.5 flex-shrink-0" />
+                          <span className="text-purple-900 dark:text-purple-100">{insight}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </>
               )}
@@ -362,7 +519,7 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
               {call.transcript && call.transcript.length > 0 && (
                 <>
                   <Separator />
-                  <div>
+                  <div id="transcript-section">
                     <div className="flex items-center justify-between mb-3">
                       <Label className="text-muted-foreground">Conversation Transcript</Label>
                       <div className="flex gap-2">
@@ -477,7 +634,7 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
 
               {/* Recording */}
               <Separator />
-              <div>
+              <div id="recording-section">
                 <div className="flex items-center justify-between mb-3">
                   <Label className="text-base font-semibold">Call Recording</Label>
                   {call.recordingUrl && (

@@ -67,26 +67,46 @@ class BlandAIClient {
     };
   }
 
+  private validateApiKey() {
+    if (!this.apiKey || this.apiKey.trim() === '') {
+      throw new Error('BLAND_AI_API_KEY is not configured. Please set it in your environment variables.');
+    }
+  }
+
   async initiateCall(callRequest: BlandAICallRequest): Promise<BlandAICallResponse> {
+    this.validateApiKey();
+    
     try {
+      console.log('Initiating Bland.ai call to:', callRequest.phone_number);
+      console.log('API Key configured:', !!this.apiKey);
+      console.log('Webhook URL:', callRequest.webhook || 'Not configured');
+      
       const response = await axios.post(
         `${this.baseURL}/v1/calls`,
         callRequest,
         { headers: this.getHeaders() }
       );
 
+      console.log('Bland.ai call initiated successfully:', response.data);
       return response.data;
     } catch (error) {
       console.error('Bland.ai call initiation error:', error);
-      throw new Error(
-        axios.isAxiosError(error) 
-          ? error.response?.data?.message || 'Failed to initiate call'
-          : 'Unknown error occurred'
-      );
+      if (axios.isAxiosError(error)) {
+        console.error('Response status:', error.response?.status);
+        console.error('Response data:', error.response?.data);
+        throw new Error(
+          error.response?.data?.message || 
+          error.response?.data?.error ||
+          `Failed to initiate call: ${error.message}`
+        );
+      }
+      throw new Error('Unknown error occurred while initiating call');
     }
   }
 
   async getCallStatus(callId: string): Promise<BlandAICallStatus> {
+    this.validateApiKey();
+    
     try {
       const response = await axios.get(
         `${this.baseURL}/v1/calls/${callId}`,
@@ -96,11 +116,16 @@ class BlandAIClient {
       return response.data;
     } catch (error) {
       console.error('Bland.ai call status error:', error);
-      throw new Error(
-        axios.isAxiosError(error)
-          ? error.response?.data?.message || 'Failed to get call status'
-          : 'Unknown error occurred'
-      );
+      if (axios.isAxiosError(error)) {
+        console.error('Response status:', error.response?.status);
+        console.error('Response data:', error.response?.data);
+        throw new Error(
+          error.response?.data?.message || 
+          error.response?.data?.error ||
+          'Failed to get call status'
+        );
+      }
+      throw new Error('Unknown error occurred');
     }
   }
 
@@ -142,8 +167,14 @@ class BlandAIClient {
   }
 }
 
-// Create singleton instance
-const blandAI = new BlandAIClient(process.env.BLAND_AI_API_KEY || '');
+// Create singleton instance with validation
+const apiKey = process.env.BLAND_AI_API_KEY || '';
+
+if (!apiKey && process.env.NODE_ENV === 'production') {
+  console.error('⚠️  BLAND_AI_API_KEY is not set in production environment!');
+}
+
+const blandAI = new BlandAIClient(apiKey);
 
 export { blandAI };
 export default BlandAIClient;
