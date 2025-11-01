@@ -13,6 +13,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) {
+          console.error("Missing credentials")
           return null
         }
 
@@ -24,8 +25,18 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             .eq('email', credentials.email as string)
             .single()
 
-          if (error || !user || !user.password) {
-            console.error("User not found:", error?.message)
+          if (error) {
+            console.error("❌ Auth error:", error.message)
+            return null
+          }
+
+          if (!user) {
+            console.error("❌ User not found:", credentials.email)
+            return null
+          }
+
+          if (!user.password) {
+            console.error("❌ User has no password set:", credentials.email)
             return null
           }
 
@@ -35,8 +46,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           )
 
           if (!isPasswordValid) {
+            console.error("❌ Invalid password for:", credentials.email)
             return null
           }
+
+          console.log("✅ Authentication successful:", credentials.email)
 
           return {
             id: user.id,
@@ -45,7 +59,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             role: user.role,
           }
         } catch (error) {
-          console.error("Auth error:", error)
+          console.error("❌ Auth exception:", error instanceof Error ? error.message : String(error))
           return null
         }
       }

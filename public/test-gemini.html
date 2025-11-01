@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Gemini AI</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .container {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 700px;
+            width: 100%;
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 { font-size: 28px; margin-bottom: 8px; }
+        .header p { opacity: 0.9; font-size: 14px; }
+        .content { padding: 30px; }
+        .test-section {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .test-section h3 {
+            color: #667eea;
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+            margin: 10px 0;
+        }
+        .btn:hover { background: #5568d3; transform: translateY(-2px); }
+        .btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 14px;
+            display: none;
+        }
+        .result.success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            color: #155724;
+            display: block;
+        }
+        .result.error {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            color: #721c24;
+            display: block;
+        }
+        .result.loading {
+            background: #d1ecf1;
+            border: 1px solid #bee5eb;
+            color: #0c5460;
+            display: block;
+        }
+        .result pre {
+            margin-top: 10px;
+            padding: 10px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 4px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+            margin: 5px 5px 5px 0;
+        }
+        .status-badge.success { background: #d4edda; color: #155724; }
+        .status-badge.error { background: #f8d7da; color: #721c24; }
+        .custom-test {
+            margin-top: 20px;
+        }
+        .custom-test textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-family: inherit;
+            font-size: 14px;
+            resize: vertical;
+            min-height: 100px;
+        }
+        .spinner {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-top-color: white;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 8px;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Test Gemini AI</h1>
+            <p>Verify your Google Gemini API is working</p>
+        </div>
+        
+        <div class="content">
+            <!-- Quick Test -->
+            <div class="test-section">
+                <h3>Quick Test</h3>
+                <p style="margin-bottom: 15px; color: #666; font-size: 14px;">
+                    Click the button below to test if your Gemini API key is configured and working.
+                </p>
+                <button class="btn" onclick="quickTest()" id="quickTestBtn">
+                    🚀 Run Quick Test
+                </button>
+                <div id="quickResult" class="result"></div>
+            </div>
+
+            <!-- Custom Prompt Test -->
+            <div class="test-section">
+                <h3>Custom Prompt Test</h3>
+                <p style="margin-bottom: 15px; color: #666; font-size: 14px;">
+                    Test with your own prompt to see how Gemini responds.
+                </p>
+                <div class="custom-test">
+                    <textarea 
+                        id="customPrompt" 
+                        placeholder="Enter your prompt here... (e.g., 'Explain quantum computing in simple terms')"
+                    >Analyze this text and tell me if it's positive or negative: "I love this product!"</textarea>
+                    <button class="btn" onclick="customTest()" id="customTestBtn">
+                        ✨ Test Custom Prompt
+                    </button>
+                </div>
+                <div id="customResult" class="result"></div>
+            </div>
+
+            <!-- API Info -->
+            <div class="test-section">
+                <h3>API Information</h3>
+                <div id="apiInfo" style="font-size: 14px; color: #666;">
+                    <p>Click "Run Quick Test" to check API configuration</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function quickTest() {
+            const btn = document.getElementById('quickTestBtn');
+            const result = document.getElementById('quickResult');
+            const apiInfo = document.getElementById('apiInfo');
+            
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Testing...';
+            result.className = 'result loading';
+            result.innerHTML = '⏳ Connecting to Gemini AI...';
+
+            try {
+                const response = await fetch('/api/test-gemini');
+                const data = await response.json();
+
+                if (data.success) {
+                    result.className = 'result success';
+                    result.innerHTML = `
+                        <strong>✅ Success!</strong> Gemini AI is working correctly.
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                    
+                    apiInfo.innerHTML = `
+                        <span class="status-badge success">✓ API Key Configured</span>
+                        <span class="status-badge success">✓ Connection Working</span>
+                        <p style="margin-top: 10px;">
+                            <strong>Model:</strong> ${data.model}<br>
+                            <strong>API Key:</strong> ${data.apiKeyPreview}<br>
+                            <strong>Response:</strong> ${data.testResponse}
+                        </p>
+                    `;
+                } else {
+                    result.className = 'result error';
+                    result.innerHTML = `
+                        <strong>❌ Error:</strong> ${data.error}
+                        ${data.hint ? `<br><br><strong>Hint:</strong> ${data.hint}` : ''}
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                    
+                    apiInfo.innerHTML = `
+                        <span class="status-badge error">✗ API Error</span>
+                        <p style="margin-top: 10px; color: #721c24;">
+                            ${data.error}
+                        </p>
+                    `;
+                }
+            } catch (error) {
+                result.className = 'result error';
+                result.innerHTML = `
+                    <strong>❌ Network Error:</strong> ${error.message}
+                    <br><br>Make sure your dev server is running.
+                `;
+                
+                apiInfo.innerHTML = `
+                    <span class="status-badge error">✗ Connection Failed</span>
+                `;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '🚀 Run Quick Test';
+            }
+        }
+
+        async function customTest() {
+            const btn = document.getElementById('customTestBtn');
+            const result = document.getElementById('customResult');
+            const prompt = document.getElementById('customPrompt').value;
+
+            if (!prompt.trim()) {
+                result.className = 'result error';
+                result.innerHTML = '<strong>❌ Error:</strong> Please enter a prompt';
+                return;
+            }
+
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span>Generating...';
+            result.className = 'result loading';
+            result.innerHTML = '⏳ Gemini is thinking...';
+
+            try {
+                const response = await fetch('/api/test-gemini', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prompt })
+                });
+                
+                const data = await response.json();
+
+                if (data.success) {
+                    result.className = 'result success';
+                    result.innerHTML = `
+                        <strong>✅ Response from Gemini:</strong>
+                        <div style="margin-top: 10px; padding: 10px; background: white; border-radius: 4px;">
+                            ${data.response}
+                        </div>
+                        <details style="margin-top: 10px;">
+                            <summary style="cursor: pointer; color: #667eea;">View Full Response</summary>
+                            <pre>${JSON.stringify(data, null, 2)}</pre>
+                        </details>
+                    `;
+                } else {
+                    result.className = 'result error';
+                    result.innerHTML = `
+                        <strong>❌ Error:</strong> ${data.error}
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                }
+            } catch (error) {
+                result.className = 'result error';
+                result.innerHTML = `
+                    <strong>❌ Network Error:</strong> ${error.message}
+                `;
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = '✨ Test Custom Prompt';
+            }
+        }
+
+        // Auto-run quick test on page load
+        window.addEventListener('load', () => {
+            setTimeout(quickTest, 500);
+        });
+    </script>
+</body>
+</html>

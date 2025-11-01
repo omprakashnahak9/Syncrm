@@ -11,13 +11,8 @@ import {
   Phone, 
   Clock, 
   CheckCircle, 
-  XCircle, 
   Loader2, 
-  Play,
-  Download,
-  MessageSquare,
   TrendingUp,
-  Users,
   Timer,
   Eye
 } from "lucide-react"
@@ -51,7 +46,7 @@ interface AICall {
   callSuccessful?: boolean
   userEngaged?: boolean
   userSentiment?: string
-  nextSteps?: string[]
+  nextSteps?: string[] | string  // Can be array or newline-separated string
   createdAt: string
   completedAt?: string
   Lead?: { name: string; company: string }
@@ -80,14 +75,47 @@ export default function AICallsPage() {
   const [showAICallDialog, setShowAICallDialog] = useState(false)
   const [selectedCallId, setSelectedCallId] = useState<string | null>(null)
   const [showDetailsDialog, setShowDetailsDialog] = useState(false)
+  const [isPolling, setIsPolling] = useState(false)
 
+  // Initial fetch
   useEffect(() => {
     fetchCalls()
   }, [])
 
-  const fetchCalls = async () => {
+  // Auto-refresh polling for active calls
+  useEffect(() => {
+    // Check if there are any active calls (queued, ringing, or in-progress)
+    const hasActiveCalls = calls.some((call) =>
+      ["queued", "ringing", "in-progress"].includes(call.status),
+    );
+
+    if (hasActiveCalls) {
+      setIsPolling(true);
+      console.log("🔄 Starting auto-refresh for active calls...");
+
+      // Poll every 5 seconds
+      const interval = setInterval(() => {
+        console.log("🔄 Auto-refreshing call status...");
+        fetchCalls(true); // Silent refresh (no loading state)
+      }, 5000);
+
+      return () => {
+        console.log("⏹️  Stopping auto-refresh");
+        clearInterval(interval);
+        setIsPolling(false);
+      };
+    } else {
+      setIsPolling(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calls])
+
+  const fetchCalls = async (silent = false) => {
     try {
-      setLoading(true)
+      if (!silent) {
+        setLoading(true)
+      }
+      
       const response = await fetch("/api/ai-calls")
       const result = await response.json()
 
@@ -95,12 +123,31 @@ export default function AICallsPage() {
         throw new Error(result.error || "Failed to fetch AI calls")
       }
 
+      // Check if any call status changed from active to completed
+      if (silent && calls.length > 0) {
+        const previousActiveCalls = calls.filter(c => 
+          ['queued', 'ringing', 'in-progress'].includes(c.status)
+        )
+        const newCompletedCalls = result.calls.filter((newCall: AICall) => 
+          newCall.status === 'completed' && 
+          previousActiveCalls.some(oldCall => oldCall.id === newCall.id)
+        )
+        
+        if (newCompletedCalls.length > 0) {
+          toast.success(`${newCompletedCalls.length} call(s) completed!`)
+        }
+      }
+
       setCalls(result.calls)
       setError("")
     } catch (error) {
-      setError(error instanceof Error ? error.message : "Failed to load AI calls")
+      if (!silent) {
+        setError(error instanceof Error ? error.message : "Failed to load AI calls")
+      }
     } finally {
-      setLoading(false)
+      if (!silent) {
+        setLoading(false)
+      }
     }
   }
 
@@ -139,12 +186,29 @@ export default function AICallsPage() {
           <h1 className="text-2xl font-bold tracking-tight">AI Calls</h1>
           <p className="text-muted-foreground">
             Manage and monitor your AI-powered sales calls
+            {isPolling && (
+              <span className="ml-2 inline-flex items-center gap-1 text-xs text-blue-600">
+                <Loader2 className="h-3 w-3 animate-spin" />
+                Auto-refreshing...
+              </span>
+            )}
           </p>
         </div>
-        <Button onClick={() => setShowAICallDialog(true)}>
-          <Bot className="mr-2 h-4 w-4" />
-          New AI Call
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button 
+            variant="outline" 
+            size="sm"
+            onClick={() => fetchCalls()}
+            disabled={loading}
+          >
+            <Loader2 className={`mr-2 h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+            Refresh
+          </Button>
+          <Button onClick={() => setShowAICallDialog(true)}>
+            <Bot className="mr-2 h-4 w-4" />
+            New AI Call
+          </Button>
+        </div>
       </div>
 
       {error && (
@@ -279,7 +343,10 @@ export default function AICallsPage() {
                   <div className="mb-4">
                     <h4 className="text-sm font-medium mb-2">Next Steps</h4>
                     <ul className="text-sm text-muted-foreground space-y-1">
-                      {call.nextSteps.map((step, index) => (
+                      {(typeof call.nextSteps === 'string' 
+                        ? call.nextSteps.split('\n').filter((s: string) => s.trim())
+                        : Array.isArray(call.nextSteps) ? call.nextSteps : []
+                      ).map((step: string, index: number) => (
                         <li key={index} className="flex items-start gap-2">
                           <span className="text-primary">•</span>
                           {step}
@@ -301,27 +368,6 @@ export default function AICallsPage() {
                     <Eye className="mr-2 h-3 w-3" />
                     View Details
                   </Button>
-                  {call.recordingUrl && (
-                    <Button variant="outline" size="sm" asChild>
-                      <a href={call.recordingUrl} target="_blank" rel="noopener noreferrer">
-                        <Play className="mr-2 h-3 w-3" />
-                        Play Recording
-                      </a>
-                    </Button>
-                  )}
-                  {call.transcript && call.transcript.length > 0 && (
-                    <Button 
-                      variant="outline" 
-                      size="sm"
-                      onClick={() => {
-                        setSelectedCallId(call.id)
-                        setShowDetailsDialog(true)
-                      }}
-                    >
-                      <MessageSquare className="mr-2 h-3 w-3" />
-                      View Transcript
-                    </Button>
-                  )}
                 </div>
               </CardContent>
             </Card>

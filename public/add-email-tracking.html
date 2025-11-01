@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Add Email Tracking Fields</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+      max-width: 900px;
+      margin: 50px auto;
+      padding: 20px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+    }
+    .container {
+      background: white;
+      padding: 40px;
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+    h1 {
+      color: #333;
+      margin-bottom: 10px;
+    }
+    .subtitle {
+      color: #666;
+      margin-bottom: 30px;
+    }
+    .step {
+      background: #f8f9fa;
+      border-left: 4px solid #667eea;
+      padding: 20px;
+      margin: 20px 0;
+      border-radius: 4px;
+    }
+    .step h3 {
+      margin-top: 0;
+      color: #667eea;
+    }
+    button {
+      background: #667eea;
+      color: white;
+      padding: 14px 28px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 600;
+      transition: all 0.3s;
+      margin-right: 10px;
+    }
+    button:hover {
+      background: #5568d3;
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+    button:disabled {
+      background: #ccc;
+      cursor: not-allowed;
+      transform: none;
+    }
+    button.secondary {
+      background: #6c757d;
+    }
+    button.secondary:hover {
+      background: #5a6268;
+    }
+    #result {
+      margin-top: 20px;
+      padding: 20px;
+      border-radius: 8px;
+      display: none;
+    }
+    .success {
+      background: #d4edda;
+      color: #155724;
+      border: 2px solid #c3e6cb;
+    }
+    .error {
+      background: #f8d7da;
+      color: #721c24;
+      border: 2px solid #f5c6cb;
+    }
+    .warning {
+      background: #fff3cd;
+      color: #856404;
+      border: 2px solid #ffeaa7;
+    }
+    pre {
+      background: #2d2d2d;
+      color: #f8f8f2;
+      padding: 20px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .copy-btn {
+      background: #28a745;
+      padding: 8px 16px;
+      font-size: 14px;
+      margin-top: 10px;
+    }
+    .copy-btn:hover {
+      background: #218838;
+    }
+    .instructions {
+      background: #e7f3ff;
+      border-left: 4px solid #2196F3;
+      padding: 15px;
+      margin: 15px 0;
+      border-radius: 4px;
+    }
+    .instructions ol {
+      margin: 10px 0;
+      padding-left: 20px;
+    }
+    .instructions li {
+      margin: 8px 0;
+    }
+    .status-badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-left: 10px;
+    }
+    .status-checking {
+      background: #fff3cd;
+      color: #856404;
+    }
+    .status-exists {
+      background: #d4edda;
+      color: #155724;
+    }
+    .status-missing {
+      background: #f8d7da;
+      color: #721c24;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>📧 Add Email Tracking Fields</h1>
+    <p class="subtitle">Add <code>emailSent</code> and <code>emailSentAt</code> columns to the AICall table</p>
+    
+    <div class="step">
+      <h3>Step 1: Check Current Status</h3>
+      <button onclick="checkFields()">Check if Fields Exist</button>
+      <span id="statusBadge"></span>
+    </div>
+
+    <div class="step">
+      <h3>Step 2: Run SQL in Supabase Dashboard</h3>
+      <p>Since we can't execute raw SQL from the browser, please follow these steps:</p>
+      
+      <div class="instructions">
+        <strong>📋 Instructions:</strong>
+        <ol>
+          <li>Go to <a href="https://supabase.com/dashboard" target="_blank">Supabase Dashboard</a></li>
+          <li>Select your project: <strong>jdzppxorrzutobcflobt</strong></li>
+          <li>Click on <strong>SQL Editor</strong> in the left sidebar</li>
+          <li>Click <strong>New Query</strong></li>
+          <li>Copy the SQL below and paste it</li>
+          <li>Click <strong>Run</strong> (or press Ctrl+Enter)</li>
+          <li>Come back here and click "Verify Installation"</li>
+        </ol>
+      </div>
+
+      <pre id="sqlCode">ALTER TABLE "AICall" 
+ADD COLUMN IF NOT EXISTS "emailSent" BOOLEAN DEFAULT FALSE,
+ADD COLUMN IF NOT EXISTS "emailSentAt" TIMESTAMP(3);
+
+CREATE INDEX IF NOT EXISTS "AICall_emailSent_idx" ON "AICall"("emailSent");</pre>
+      
+      <button class="copy-btn" onclick="copySql()">📋 Copy SQL</button>
+      <button class="secondary" onclick="window.open('https://supabase.com/dashboard/project/jdzppxorrzutobcflobt/sql/new', '_blank')">
+        🚀 Open Supabase SQL Editor
+      </button>
+    </div>
+
+    <div class="step">
+      <h3>Step 3: Verify Installation</h3>
+      <button onclick="verifyFields()">✓ Verify Fields Were Added</button>
+    </div>
+    
+    <div id="result"></div>
+  </div>
+
+  <script>
+    async function checkFields() {
+      const badge = document.getElementById('statusBadge');
+      const result = document.getElementById('result');
+      
+      badge.className = 'status-badge status-checking';
+      badge.textContent = 'Checking...';
+      result.style.display = 'none';
+
+      try {
+        const response = await fetch('/api/add-email-fields');
+        const data = await response.json();
+
+        if (data.fieldsExist) {
+          badge.className = 'status-badge status-exists';
+          badge.textContent = '✓ Fields Exist';
+          
+          result.className = 'success';
+          result.innerHTML = `
+            <h3>✅ Fields Already Exist!</h3>
+            <p>The email tracking fields are already in your database. You're all set!</p>
+            <p><strong>You can now use the email feature.</strong></p>
+          `;
+          result.style.display = 'block';
+        } else {
+          badge.className = 'status-badge status-missing';
+          badge.textContent = '✗ Fields Missing';
+          
+          result.className = 'warning';
+          result.innerHTML = `
+            <h3>⚠️ Fields Not Found</h3>
+            <p>The email tracking fields don't exist yet. Please follow Step 2 above to add them.</p>
+          `;
+          result.style.display = 'block';
+        }
+      } catch (error) {
+        badge.className = 'status-badge status-missing';
+        badge.textContent = '✗ Error';
+        
+        result.className = 'error';
+        result.innerHTML = `
+          <h3>❌ Error Checking Fields</h3>
+          <p>${error.message}</p>
+          <p>Please follow Step 2 to add the fields manually.</p>
+        `;
+        result.style.display = 'block';
+      }
+    }
+
+    async function verifyFields() {
+      const result = document.getElementById('result');
+      const badge = document.getElementById('statusBadge');
+      
+      result.style.display = 'none';
+      badge.className = 'status-badge status-checking';
+      badge.textContent = 'Verifying...';
+
+      try {
+        const response = await fetch('/api/add-email-fields');
+        const data = await response.json();
+
+        if (data.fieldsExist) {
+          badge.className = 'status-badge status-exists';
+          badge.textContent = '✓ Verified';
+          
+          result.className = 'success';
+          result.innerHTML = `
+            <h3>🎉 Success! Fields Verified</h3>
+            <p>The email tracking fields have been successfully added to your database!</p>
+            <ul>
+              <li>✓ <code>emailSent</code> column added</li>
+              <li>✓ <code>emailSentAt</code> column added</li>
+              <li>✓ Index created for better performance</li>
+            </ul>
+            <p><strong>You can now close this page and use the email feature!</strong></p>
+          `;
+          result.style.display = 'block';
+        } else {
+          badge.className = 'status-badge status-missing';
+          badge.textContent = '✗ Not Found';
+          
+          result.className = 'error';
+          result.innerHTML = `
+            <h3>❌ Fields Still Missing</h3>
+            <p>The fields were not found. Please make sure you:</p>
+            <ol>
+              <li>Copied the SQL correctly</li>
+              <li>Ran it in the correct project</li>
+              <li>Clicked "Run" in the SQL Editor</li>
+              <li>Saw a success message</li>
+            </ol>
+            <p>Try running the SQL again in Step 2.</p>
+          `;
+          result.style.display = 'block';
+        }
+      } catch (error) {
+        badge.className = 'status-badge status-missing';
+        badge.textContent = '✗ Error';
+        
+        result.className = 'error';
+        result.innerHTML = `
+          <h3>❌ Verification Error</h3>
+          <p>${error.message}</p>
+        `;
+        result.style.display = 'block';
+      }
+    }
+
+    function copySql() {
+      const sql = document.getElementById('sqlCode').textContent;
+      navigator.clipboard.writeText(sql).then(() => {
+        const btn = event.target;
+        const originalText = btn.textContent;
+        btn.textContent = '✓ Copied!';
+        btn.style.background = '#28a745';
+        setTimeout(() => {
+          btn.textContent = originalText;
+          btn.style.background = '';
+        }, 2000);
+      });
+    }
+
+    // Auto-check on load
+    window.addEventListener('load', checkFields);
+  </script>
+</body>
+</html>

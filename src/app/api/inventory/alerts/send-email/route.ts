@@ -59,35 +59,14 @@ export async function POST(request: NextRequest) {
 
     switch (alert.alertType) {
       case 'low_stock':
-        emailContent = emailTemplates.lowStockAlert(
-          product.name,
-          product.stock,
-          product.minThreshold || 20,
-          product.unit
-        );
-        break;
-      
       case 'out_of_stock':
-        emailContent = emailTemplates.outOfStockAlert(
-          product.name,
-          product.unit
-        );
-        break;
-      
       case 'overstock':
-        // Get max stock level from InventoryStock
-        const { data: stockData } = await supabaseAdmin
-          .from('InventoryStock')
-          .select('maxStockLevel')
-          .eq('productId', alert.productId)
-          .single();
-        
-        emailContent = emailTemplates.overstockAlert(
-          product.name,
-          product.stock,
-          stockData?.maxStockLevel || 1000,
-          product.unit
-        );
+        emailContent = emailTemplates.inventoryAlert({
+          productName: product.name,
+          currentStock: product.stock,
+          minStock: product.minThreshold || 20,
+          sku: product.unit || 'N/A'
+        });
         break;
       
       default:
@@ -98,23 +77,23 @@ export async function POST(request: NextRequest) {
     }
 
     // Send email
-    const emailResult = await sendEmail({
-      to: userEmail,
-      subject: emailContent.subject,
-      html: emailContent.html
-    });
+    try {
+      await sendEmail({
+        to: userEmail,
+        subject: emailContent.subject,
+        html: emailContent.html
+      });
 
-    if (!emailResult.success) {
+      return NextResponse.json({
+        success: true,
+        message: "Alert email sent successfully"
+      })
+    } catch (emailError: any) {
       return NextResponse.json(
-        { error: emailResult.error || "Failed to send email" },
+        { error: emailError.message || "Failed to send email" },
         { status: 500 }
       )
     }
-
-    return NextResponse.json({
-      success: true,
-      message: "Alert email sent successfully"
-    })
 
   } catch (error) {
     console.error("Send alert email error:", error)
