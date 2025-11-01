@@ -11,22 +11,37 @@ export async function POST(
 ) {
   try {
     const { id } = await params
-    const session = await auth()
     
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      )
+    // Check if this is an internal call from webhook
+    const isInternalCall = request.headers.get('x-internal-call') === 'true'
+    
+    // Only require auth for external calls
+    if (!isInternalCall) {
+      const session = await auth()
+      
+      if (!session?.user?.id) {
+        return NextResponse.json(
+          { error: "Unauthorized" },
+          { status: 401 }
+        )
+      }
     }
 
-    // Get call from database
-    const { data: call, error } = await supabaseAdmin
+    // Get call from database (no user filter for internal calls)
+    const query = supabaseAdmin
       .from('AICall')
       .select('*')
       .eq('id', id)
-      .eq('userId', session.user.id)
-      .single()
+    
+    // Only filter by userId for external calls
+    if (!isInternalCall) {
+      const session = await auth()
+      if (session?.user?.id) {
+        query.eq('userId', session.user.id)
+      }
+    }
+    
+    const { data: call, error } = await query.single()
 
     if (error || !call) {
       console.error('Call not found:', error)

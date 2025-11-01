@@ -115,9 +115,39 @@ export async function POST(
       )
     }
 
-    // Automatically generate AI analysis if call is completed and has transcript
-    if (updateData.status === 'completed' && (updateData.transcript || updateData.summary)) {
+    // Save transcript to database if available
+    if (blandData.transcript && Array.isArray(blandData.transcript)) {
       try {
+        // Delete existing transcripts for this call
+        await supabaseAdmin
+          .from('CallTranscript')
+          .delete()
+          .eq('callId', id)
+
+        // Insert new transcripts
+        const transcriptRecords = blandData.transcript.map((item: any, index: number) => ({
+          callId: id,
+          speaker: item.user === 'assistant' ? 'ai' : 'human',
+          text: item.text,
+          timestamp: item.timestamp,
+          sequenceNumber: index,
+        }))
+
+        await supabaseAdmin
+          .from('CallTranscript')
+          .insert(transcriptRecords)
+
+        console.log(`✅ Saved ${transcriptRecords.length} transcript entries`)
+      } catch (transcriptError) {
+        console.error('Failed to save transcript:', transcriptError)
+      }
+    }
+
+    // Automatically generate AI analysis if call is completed and has data
+    if (updateData.status === 'completed' && (blandData.transcript || blandData.summary)) {
+      try {
+        console.log('🤖 Triggering automatic AI analysis for call:', id)
+        
         // Trigger AI analysis in the background
         fetch(`${request.nextUrl.origin}/api/ai-calls/${id}/analyze`, {
           method: 'POST',
@@ -125,9 +155,17 @@ export async function POST(
             'Content-Type': 'application/json',
             'x-internal-call': 'true',
           },
-        }).catch(err => console.error('Background AI analysis failed:', err));
+        })
+          .then(res => {
+            if (res.ok) {
+              console.log('✅ AI analysis triggered successfully')
+            } else {
+              console.error('❌ AI analysis failed:', res.status, res.statusText)
+            }
+          })
+          .catch(err => console.error('❌ Background AI analysis error:', err))
       } catch (error) {
-        console.error('Failed to trigger AI analysis:', error);
+        console.error('❌ Failed to trigger AI analysis:', error)
         // Don't fail the sync if analysis fails
       }
     }
