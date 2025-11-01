@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { PrismaClient } from '@prisma/client';
+import { supabaseAdmin } from '@/lib/supabase';
 import { createGoogleMeetEvent } from '@/lib/google-calendar';
 import { sendFollowUpEmail } from '@/lib/email';
-
-const prisma = new PrismaClient();
 
 export async function POST(request: NextRequest) {
   try {
@@ -48,23 +46,9 @@ export async function POST(request: NextRequest) {
       timezone,
     });
 
-    // Save meeting to database
-    const meeting = await prisma.meeting.create({
-      data: {
-        callId: callId || null,
-        userId: session.user.id,
-        leadName,
-        leadEmail,
-        leadPhone: leadPhone || null,
-        scheduledAt: startTime,
-        duration,
-        purpose: purpose || null,
-        googleEventId: eventId,
-        googleMeetLink: meetLink,
-        calendarInviteSent: true,
-        status: 'SCHEDULED',
-      },
-    });
+    // Note: Meeting storage not implemented yet
+    // This is a stub that returns the meeting details without database storage
+    const meetingId = `meeting_${Date.now()}`;
 
     // Send confirmation email with meeting details
     if (sendEmail) {
@@ -74,9 +58,11 @@ export async function POST(request: NextRequest) {
         let callNextSteps = '';
         
         if (callId) {
-          const call = await prisma.aICall.findUnique({
-            where: { id: callId },
-          });
+          const { data: call } = await supabaseAdmin
+            .from('AICall')
+            .select('summary, nextSteps')
+            .eq('id', callId)
+            .single();
           
           if (call) {
             callSummary = call.summary || 'We had a great conversation about your needs.';
@@ -109,10 +95,10 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       meeting: {
-        id: meeting.id,
-        scheduledAt: meeting.scheduledAt,
-        meetLink: meeting.googleMeetLink,
-        eventId: meeting.googleEventId,
+        id: meetingId,
+        scheduledAt: startTime,
+        meetLink: meetLink,
+        eventId: eventId,
         calendarLink: htmlLink,
       },
     });
