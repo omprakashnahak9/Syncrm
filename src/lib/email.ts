@@ -26,6 +26,12 @@ interface SendFollowUpEmailParams {
     user?: string;
     text: string;
   }>;
+  meeting?: {
+    scheduledAt: Date;
+    meetLink: string;
+    duration: number;
+    purpose?: string;
+  };
 }
 
 // Generate personalized email using Gemini AI
@@ -43,12 +49,28 @@ async function generatePersonalizedEmail(params: SendFollowUpEmailParams): Promi
         .join('\n')
     : '';
 
+  const meetingInfo = params.meeting
+    ? `\n\nSCHEDULED MEETING:
+Date & Time: ${params.meeting.scheduledAt.toLocaleString('en-US', { 
+  weekday: 'long', 
+  year: 'numeric', 
+  month: 'long', 
+  day: 'numeric', 
+  hour: 'numeric', 
+  minute: '2-digit',
+  timeZoneName: 'short'
+})}
+Duration: ${params.meeting.duration} minutes
+Google Meet Link: ${params.meeting.meetLink}
+${params.meeting.purpose ? `Purpose: ${params.meeting.purpose}` : ''}`
+    : '';
+
   const prompt = `You are writing a personalized follow-up email from ${params.companyName || 'our company'} to ${params.clientName} after a phone conversation on ${params.callDate}.
 
 CONVERSATION SUMMARY:
 ${params.summary}
 
-${transcriptText ? `CONVERSATION TRANSCRIPT:\n${transcriptText}\n\n` : ''}${params.nextSteps ? `NEXT STEPS DISCUSSED:\n${params.nextSteps}\n\n` : ''}
+${transcriptText ? `CONVERSATION TRANSCRIPT:\n${transcriptText}\n\n` : ''}${params.nextSteps ? `NEXT STEPS DISCUSSED:\n${params.nextSteps}\n\n` : ''}${meetingInfo}
 
 Write a warm, personalized follow-up email that:
 1. Sounds natural and conversational (like a real person wrote it, not a template)
@@ -56,10 +78,11 @@ Write a warm, personalized follow-up email that:
 3. Is friendly but professional
 4. Keeps it concise (2-3 short paragraphs max)
 5. Mentions next steps naturally if they exist, but don't force it
-6. Ends with a warm, casual sign-off
+${params.meeting ? '6. Naturally mentions the scheduled meeting with excitement and includes the meeting details' : '6. Ends with a warm, casual sign-off'}
 7. DON'T include formal sections like "Conversation Summary" or "Next Steps" - just write naturally
 8. DON'T use bullet points or numbered lists - write in flowing paragraphs
 9. Make it feel personal, like you're writing to a friend
+${params.meeting ? '10. The meeting details should be woven into the conversation naturally, not as a separate section' : ''}
 
 Return ONLY a JSON object with this exact format:
 {

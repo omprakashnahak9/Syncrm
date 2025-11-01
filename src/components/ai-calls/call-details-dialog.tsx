@@ -25,6 +25,7 @@ import {
   Mail
 } from "lucide-react"
 import { toast } from "sonner"
+import { TranslateSummary } from "./translate-summary"
 
 interface CallDetailsDialogProps {
   callId: string | null
@@ -37,6 +38,7 @@ interface CallDetails {
   phoneNumber: string
   status: string
   duration?: number
+  callLength?: number
   createdAt: string
   recordingUrl?: string
   summary?: string
@@ -67,6 +69,7 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
   const [analyzing, setAnalyzing] = useState(false)
   const [sendingEmail, setSendingEmail] = useState(false)
   const [aiAnalysis, setAiAnalysis] = useState<any>(null)
+  const [autoEmailStatus, setAutoEmailStatus] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle')
 
   useEffect(() => {
     if (callId && open) {
@@ -100,13 +103,40 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
     if (!callId) return
 
     setLoading(true)
+    
+    // Check if call is completed and email should be sent
+    const previousCall = call
+    const wasCompleted = previousCall?.status === 'completed'
+    const hadEmail = previousCall?.emailSent
+    
     try {
       const response = await fetch(`/api/ai-calls/${callId}`)
       const data = await response.json()
 
       if (data.success) {
-        setCall(data.call)
-        setNotes(data.call.notes || "")
+        const newCall = data.call
+        
+        // Detect if email was just sent automatically
+        if (
+          newCall.status === 'completed' &&
+          newCall.emailSent &&
+          !hadEmail &&
+          newCall.summary
+        ) {
+          setAutoEmailStatus('sent')
+          toast.success(`✅ Follow-up email sent automatically to ${newCall.Lead?.email || newCall.Customer?.email}`)
+        } else if (
+          newCall.status === 'completed' &&
+          !newCall.emailSent &&
+          newCall.summary &&
+          (newCall.Lead?.email || newCall.Customer?.email)
+        ) {
+          // Email should have been sent but wasn't
+          setAutoEmailStatus('failed')
+        }
+        
+        setCall(newCall)
+        setNotes(newCall.notes || "")
       } else {
         toast.error("Failed to fetch call details")
       }
@@ -263,10 +293,12 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
     )
   }
 
-  const formatDuration = (seconds?: number) => {
-    if (!seconds) return "N/A"
-    const mins = Math.floor(seconds / 60)
-    const secs = seconds % 60
+  const formatDuration = (value?: number) => {
+    if (!value) return "N/A"
+    // callLength from Bland.ai is in minutes (decimal), convert to seconds
+    const totalSeconds = Math.round(value * 60)
+    const mins = Math.floor(totalSeconds / 60)
+    const secs = totalSeconds % 60
     return `${mins}m ${secs}s`
   }
 
@@ -316,7 +348,7 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Duration</Label>
-                  <p className="mt-1 font-medium">{formatDuration(call.duration)}</p>
+                  <p className="mt-1 font-medium">{formatDuration(call.callLength || call.duration)}</p>
                 </div>
                 <div>
                   <Label className="text-muted-foreground">Phone Number</Label>
@@ -420,27 +452,60 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <Label className="text-muted-foreground">Summary</Label>
-                      {(call.Lead?.email || call.Customer?.email) && !call.nextSteps && (
-                        <div className="flex items-center gap-2">
-                          {call.emailSent && (
-                            <Badge variant="default" className="gap-1">
-                              <CheckCircle2 className="h-3 w-3" />
-                              Email Sent
-                            </Badge>
-                          )}
-                          <Button
-                            variant={call.emailSent ? "outline" : "default"}
-                            size="sm"
-                            onClick={sendFollowUpEmail}
-                            disabled={sendingEmail}
-                          >
-                            <Mail className={`h-4 w-4 mr-2 ${sendingEmail ? 'animate-pulse' : ''}`} />
-                            {sendingEmail ? 'Sending...' : call.emailSent ? 'Resend Email' : 'Send Follow-up Email'}
-                          </Button>
-                        </div>
-                      )}
+                      <div className="flex items-center gap-2">
+                        <TranslateSummary 
+                          callId={call.id}
+                          originalSummary={call.summary}
+                          originalNextSteps={call.nextSteps}
+                        />
+                        {(call.Lead?.email || call.Customer?.email) && !call.nextSteps && (
+                          <>
+                            {/* Email Status Indicator */}
+                            {call.emailSent ? (
+                              <div className="flex items-center gap-1.5 px-2.5 py-1 bg-green-50 dark:bg-green-950/20 rounded-md border border-green-200 dark:border-green-800">
+                                <div className="relative flex h-2 w-2">
+                                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                                </div>
+                                <span className="text-xs font-medium text-green-700 dark:text-green-300">
+                                  Email Sent
+                                </span>
+                              </div>
+                            ) : autoEmailStatus === 'failed' ? (
+                              <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/20 rounded-md border border-amber-200 dark:border-amber-800">
+                                <div className="relative flex h-2 w-2">
+                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                                </div>
+                                <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                                  Not Sent
+                                </span>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700">
+                                <div className="relative flex h-2 w-2">
+                                  <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-400"></span>
+                                </div>
+                                <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                                  Pending
+                                </span>
+                              </div>
+                            )}
+                            
+                            <Button
+                              variant={call.emailSent ? "outline" : "default"}
+                              size="sm"
+                              onClick={sendFollowUpEmail}
+                              disabled={sendingEmail}
+                            >
+                              <Mail className={`h-4 w-4 mr-2 ${sendingEmail ? 'animate-pulse' : ''}`} />
+                              {sendingEmail ? 'Sending...' : call.emailSent ? 'Resend Email' : 'Send Follow-up Email'}
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
                     <p className="mt-2 text-sm">{call.summary}</p>
+                    
                     {(call.Lead?.email || call.Customer?.email) && !call.nextSteps && call.emailSent && call.emailSentAt && (
                       <p className="text-xs text-muted-foreground mt-2">
                         Email sent on {new Date(call.emailSentAt).toLocaleString()}
@@ -459,11 +524,35 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
                       <Label className="text-muted-foreground">Next Steps</Label>
                       {(call.Lead?.email || call.Customer?.email) && call.summary && (
                         <div className="flex items-center gap-2">
-                          {call.emailSent && (
-                            <Badge variant="default" className="gap-1">
-                              <CheckCircle2 className="h-3 w-3" />
-                              Email Sent
-                            </Badge>
+                          {/* Email Status Indicator */}
+                          {call.emailSent ? (
+                            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-green-50 dark:bg-green-950/20 rounded-md border border-green-200 dark:border-green-800">
+                              <div className="relative flex h-2 w-2">
+                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                              </div>
+                              <span className="text-xs font-medium text-green-700 dark:text-green-300">
+                                Email Sent
+                              </span>
+                            </div>
+                          ) : autoEmailStatus === 'failed' ? (
+                            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-amber-50 dark:bg-amber-950/20 rounded-md border border-amber-200 dark:border-amber-800">
+                              <div className="relative flex h-2 w-2">
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                              </div>
+                              <span className="text-xs font-medium text-amber-700 dark:text-amber-300">
+                                Not Sent
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 dark:bg-slate-800 rounded-md border border-slate-200 dark:border-slate-700">
+                              <div className="relative flex h-2 w-2">
+                                <span className="relative inline-flex rounded-full h-2 w-2 bg-slate-400"></span>
+                              </div>
+                              <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
+                                Pending
+                              </span>
+                            </div>
                           )}
                           <Button
                             variant={call.emailSent ? "outline" : "default"}
