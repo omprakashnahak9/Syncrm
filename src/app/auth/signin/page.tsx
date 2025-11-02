@@ -1,8 +1,9 @@
+import { Suspense } from "react"
 import { SigninForm } from "@/components/auth/signin-form"
 import { Zap } from "lucide-react"
 import Link from "next/link"
 
-export default function SigninPage() {
+function SigninContent() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-md space-y-6">
@@ -17,7 +18,9 @@ export default function SigninPage() {
         </div>
 
         {/* Sign in form */}
-        <SigninForm />
+        <Suspense fallback={<div className="text-center">Loading...</div>}>
+          <SigninForm />
+        </Suspense>
 
         {/* Footer */}
         <div className="text-center text-sm text-muted-foreground">
@@ -28,4 +31,8 @@ export default function SigninPage() {
       </div>
     </div>
   )
+}
+
+export default function SigninPage() {
+  return <SigninContent />
 }
