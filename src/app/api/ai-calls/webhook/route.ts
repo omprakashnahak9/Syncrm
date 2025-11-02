@@ -226,23 +226,8 @@ export async function POST(request: NextRequest) {
         entityId: aiCall.leadId || aiCall.customerId || aiCall.id
       })
 
-    // Update lead/customer status based on call results
-    if (payload.status === 'completed' && payload.analysis) {
-      const { call_successful, user_engaged, user_sentiment } = payload.analysis
-
-      if (aiCall.leadId && call_successful && user_engaged) {
-        // Update lead status to contacted or qualified based on sentiment
-        const newStatus = user_sentiment === 'positive' ? 'qualified' : 'contacted'
-        
-        await supabaseAdmin
-          .from('Lead')
-          .update({ 
-            status: newStatus,
-            updatedAt: new Date().toISOString()
-          })
-          .eq('id', aiCall.leadId)
-      }
-    }
+    // Note: Lead status is updated automatically after AI analysis completes
+    // See /api/ai-calls/[id]/analyze route for lead status update logic
 
     return NextResponse.json({
       success: true,
