@@ -51,12 +51,12 @@ class OrderCallingService {
       // Get webhook URL for callbacks
       const webhookUrl = this.getWebhookUrl();
 
-      // Prepare Bland.ai call request
+      // Prepare Bland.ai call request with multilanguage support
       const callRequest: BlandAICallRequest = {
         phone_number: phoneNumber,
         task: task,
         voice: 'maya', // Professional female voice
-        language: 'en',
+        language: 'babel', // Enable automatic language detection and switching
         model: 'enhanced',
         max_duration: 5, // 5 minutes max
         answered_by_enabled: true,
@@ -232,7 +232,7 @@ class OrderCallingService {
   }
 
   /**
-   * Generate AI task for order confirmation
+   * Generate AI task for order confirmation with multilanguage support
    */
   private generateOrderConfirmationTask(
     customerName: string,
@@ -247,10 +247,10 @@ Your task:
 3. Provide order details: "Your order number is ${orderNumber} with a total amount of $${orderTotal.toFixed(2)}."
 4. Ask for confirmation: "Can you please confirm this order by saying 'yes' or 'confirm'?"
 5. Listen carefully to their response
-6. If they say YES, CONFIRM, or any positive affirmation:
+6. If they say YES, CONFIRM, or any positive affirmation (yes/haan/sí/oui in any language):
    - Thank them: "Great! Your order is confirmed. You will receive an invoice via email shortly."
    - End the call politely
-7. If they say NO, CANCEL, or any negative response:
+7. If they say NO, CANCEL, or any negative response (no/nahi/non in any language):
    - Acknowledge: "I understand. Your order will be cancelled. Thank you for letting us know."
    - End the call politely
 8. If they're unsure or have questions:

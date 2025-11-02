@@ -184,12 +184,12 @@ export async function POST(request: NextRequest) {
       ? `${baseUrl}/api/ai-calls/webhook` 
       : undefined
 
-    // Prepare Bland.ai call request
+    // Prepare Bland.ai call request with multilanguage support
     const callRequest = {
       phone_number: validatedData.phoneNumber,
       task: task,
       voice: validatedData.voice,
-      language: 'en',
+      language: 'babel', // Enable automatic language detection and switching
       model: 'enhanced',
       max_duration: validatedData.maxDuration,
       answered_by_enabled: true,
