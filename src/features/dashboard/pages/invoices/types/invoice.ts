@@ -7,6 +7,7 @@ export interface Invoice {
   email: string;
   amount: number;
   status: InvoiceStatus;
+  orderStatus?: string;
   date: string;
   dueDate: string;
   items: number;

@@ -83,6 +83,35 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Ensure default inventory location exists for this user
+    // Use user-specific code to avoid global uniqueness constraint
+    const defaultLocationCode = `DEFAULT-${session.user.id}`
+    
+    const { data: existingLocation } = await supabaseAdmin
+      .from('InventoryLocation')
+      .select('id')
+      .eq('userId', session.user.id)
+      .eq('code', defaultLocationCode)
+      .maybeSingle()
+
+    if (!existingLocation) {
+      // Try to create default location
+      const { error: locationError } = await supabaseAdmin
+        .from('InventoryLocation')
+        .insert({
+          userId: session.user.id,
+          name: 'Default Location',
+          code: defaultLocationCode,
+          type: 'warehouse',
+          isActive: true
+        })
+      
+      // Ignore duplicate key errors (23505) in case of race condition
+      if (locationError && locationError.code !== '23505') {
+        console.error('Error creating default location:', locationError)
+      }
+    }
+
     // Generate automatic SKU
     const generateSKU = async () => {
       // Get category prefix (first 3 letters uppercase)

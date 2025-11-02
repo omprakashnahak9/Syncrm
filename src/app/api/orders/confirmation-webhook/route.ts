@@ -1,10 +1,15 @@
 /**
  * Bland.ai Webhook Handler for Order Confirmation
  * Receives callbacks from Bland.ai when order confirmation calls complete
+ * Fetches call data from Bland.ai and uses Gemini AI to analyze customer response
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { orderCallingService } from '@/lib/order-calling';
+import { blandAI } from '@/lib/bland-ai';
+import { GoogleGenerativeAI } from '@google/generative-ai';
+
+const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
 export async function POST(request: NextRequest) {
   try {
@@ -15,20 +20,9 @@ export async function POST(request: NextRequest) {
       status: body.status,
     });
 
-    // Validate webhook (optional - add signature verification if needed)
-    const webhookSecret = process.env.BLAND_AI_WEBHOOK_SECRET;
-    if (webhookSecret) {
-      const signature = request.headers.get('x-bland-signature');
-      // Add signature verification logic here if needed
-    }
-
     // Extract call data
     const callId = body.call_id;
     const status = body.status;
-    const transcript = body.transcript || [];
-    const recordingUrl = body.recording_url;
-    const callDuration = body.call_length;
-    const metadata = body.metadata || {};
 
     // Only process completed calls
     if (status !== 'completed') {
@@ -39,18 +33,50 @@ export async function POST(request: NextRequest) {
       });
     }
 
-    // Analyze transcript to determine if customer confirmed
-    const confirmed = analyzeTranscriptForConfirmation(transcript);
+    // Fetch complete call data from Bland.ai
+    console.log(`Fetching call data from Bland.ai for call ${callId}...`);
+    const callData = await blandAI.getCallStatus(callId);
 
-    console.log(`Call ${callId} completed. Customer confirmed: ${confirmed}`);
+    console.log('Call data received:', {
+      callId: callData.call_id,
+      status: callData.status,
+      answeredBy: callData.answered_by,
+      hasTranscript: !!callData.transcript,
+      transcriptLength: callData.transcript?.length || 0,
+    });
+
+    // Check if call was answered by human
+    if (callData.answered_by !== 'human') {
+      console.log(`Call ${callId} not answered by human: ${callData.answered_by}`);
+      // Treat as not confirmed if not answered by human
+      const success = await orderCallingService.processCallCompletion(
+        callId,
+        false,
+        callData.transcript,
+        callData.recording_url,
+        callData.call_length
+      );
+
+      return NextResponse.json({
+        success: true,
+        message: 'Call not answered by human, order not confirmed',
+        confirmed: false,
+        answeredBy: callData.answered_by,
+      });
+    }
+
+    // Use Gemini AI to analyze the conversation
+    const confirmed = await analyzeConversationWithGemini(callData);
+
+    console.log(`Call ${callId} analyzed. Customer confirmed: ${confirmed}`);
 
     // Process the call completion
     const success = await orderCallingService.processCallCompletion(
       callId,
       confirmed,
-      transcript,
-      recordingUrl,
-      callDuration
+      callData.transcript,
+      callData.recording_url,
+      callData.call_length
     );
 
     if (success) {
@@ -81,80 +107,89 @@ export async function POST(request: NextRequest) {
 }
 
 /**
- * Analyze transcript to determine if customer confirmed the order
+ * Analyze conversation using Gemini AI to determine if customer confirmed
  */
-function analyzeTranscriptForConfirmation(
-  transcript: Array<{ user: string; text: string }>
-): boolean {
-  if (!transcript || transcript.length === 0) {
+async function analyzeConversationWithGemini(
+  callData: any
+): Promise<boolean> {
+  try {
+    // Build transcript text
+    const transcriptText = callData.transcript
+      ?.map((entry: any) => {
+        const speaker = entry.user === 'assistant' ? 'AI Assistant' : 'Customer';
+        return `${speaker}: ${entry.text}`;
+      })
+      .join('\n') || '';
+
+    // Get summary and analysis from Bland.ai
+    const summary = callData.summary || callData.analysis?.call_summary || '';
+    const blandAnalysis = callData.analysis || null;
+
+    // If Bland.ai already analyzed and determined success, use that
+    if (blandAnalysis && typeof blandAnalysis.call_successful === 'boolean') {
+      console.log('Using Bland.ai analysis:', {
+        callSuccessful: blandAnalysis.call_successful,
+        userEngaged: blandAnalysis.user_engaged,
+        sentiment: blandAnalysis.user_sentiment,
+      });
+      return blandAnalysis.call_successful && blandAnalysis.user_engaged;
+    }
+
+    // If no transcript or summary, default to not confirmed
+    if (!transcriptText && !summary) {
+      console.log('No transcript or summary available, defaulting to not confirmed');
+      return false;
+    }
+
+    console.log('Analyzing conversation with Gemini AI...');
+
+    // Use Gemini to analyze
+    const model = genAI.getGenerativeModel({ model: 'models/gemini-2.0-flash-exp' });
+
+    const prompt = `Analyze this order confirmation phone call and determine if the customer CONFIRMED or CANCELLED the order.
+
+${transcriptText ? `CONVERSATION TRANSCRIPT:\n${transcriptText}\n` : ''}
+${summary ? `CALL SUMMARY:\n${summary}\n` : ''}
+
+CONTEXT:
+- This is an automated call asking the customer to confirm their order
+- The AI asked the customer to say "yes" or "confirm" to approve the order
+- The AI asked the customer to say "no" or "cancel" to decline the order
+
+TASK:
+Analyze the customer's responses and determine their intent. Return a JSON response with:
+{
+  "confirmed": boolean (true if customer confirmed, false if cancelled or unclear),
+  "confidence": "high" | "medium" | "low",
+  "reasoning": "brief explanation of the decision",
+  "customerResponse": "summary of what the customer said"
+}
+
+RULES:
+- If customer said YES, CONFIRM, OKAY, SURE, or similar positive affirmation → confirmed = true
+- If customer said NO, CANCEL, DECLINE, or similar negative response → confirmed = false
+- If customer was unclear, didn't respond, or call failed → confirmed = false
+- If customer asked questions but didn't give clear answer → confirmed = false
+- Be strict: only mark as confirmed if there's clear positive affirmation
+
+Return ONLY valid JSON, no markdown or extra text.`;
+
+    const result = await model.generateContent(prompt);
+    const response = result.response;
+    const text = response.text();
+
+    // Parse the JSON response
+    const jsonText = text.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    const analysis = JSON.parse(jsonText);
+
+    console.log('Gemini analysis result:', analysis);
+
+    return analysis.confirmed === true;
+  } catch (error) {
+    console.error('Error analyzing conversation with Gemini:', error);
+    // Default to not confirmed if analysis fails
     return false;
   }
-
-  // Keywords that indicate confirmation
-  const confirmKeywords = [
-    'yes',
-    'yeah',
-    'yep',
-    'sure',
-    'confirm',
-    'confirmed',
-    'okay',
-    'ok',
-    'correct',
-    'right',
-    'absolutely',
-    'definitely',
-    'proceed',
-    'go ahead',
-    'approve',
-    'accept',
-  ];
-
-  // Keywords that indicate rejection
-  const rejectKeywords = [
-    'no',
-    'nope',
-    'cancel',
-    'cancelled',
-    'decline',
-    'reject',
-    'wrong',
-    'incorrect',
-    'mistake',
-    "don't",
-    'not',
-  ];
-
-  // Get all human responses
-  const humanResponses = transcript
-    .filter((entry) => entry.user === 'human' || entry.user === 'user')
-    .map((entry) => entry.text.toLowerCase());
-
-  // Check for confirmation or rejection keywords
-  let confirmCount = 0;
-  let rejectCount = 0;
-
-  for (const response of humanResponses) {
-    // Check for confirmation keywords
-    for (const keyword of confirmKeywords) {
-      if (response.includes(keyword)) {
-        confirmCount++;
-        break;
-      }
-    }
-
-    // Check for rejection keywords
-    for (const keyword of rejectKeywords) {
-      if (response.includes(keyword)) {
-        rejectCount++;
-        break;
-      }
-    }
-  }
-
-  // If more confirmations than rejections, consider it confirmed
-  // If equal or more rejections, consider it not confirmed
-  return confirmCount > rejectCount;
 }
 
 // Allow POST requests only

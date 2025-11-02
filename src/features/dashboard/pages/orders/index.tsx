@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Eye, Package, Clock, CheckCircle } from "lucide-react";
+import { Eye, Package, XCircle, CheckCircle, RefreshCw } from "lucide-react";
 import { format } from "date-fns";
 import { SaleDetailsDialog } from "@/features/dashboard/pages/pos/components/sale-details-dialog";
 
@@ -23,6 +23,7 @@ export default function OrdersPage() {
   const [selectedOrder, setSelectedOrder] = useState<any>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
+  const [syncingOrders, setSyncingOrders] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     fetchOrders();
@@ -61,28 +62,68 @@ export default function OrdersPage() {
     setDetailsOpen(true);
   };
 
+  const handleSyncOrder = async (orderId: string) => {
+    try {
+      setSyncingOrders(prev => new Set(prev).add(orderId));
+      
+      const response = await fetch('/api/orders/sync-confirmation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ saleId: orderId }),
+      });
+
+      const data = await response.json();
+
+      if (data.success) {
+        alert(`Order synced successfully!\nStatus: ${data.orderStatus}\nConfirmed: ${data.confirmed ? 'Yes' : 'No'}`);
+        // Refresh orders
+        fetchOrders();
+      } else {
+        alert(`Failed to sync order: ${data.error || data.message}`);
+      }
+    } catch (error: any) {
+      console.error('Sync error:', error);
+      alert(`Error syncing order: ${error.message}`);
+    } finally {
+      setSyncingOrders(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(orderId);
+        return newSet;
+      });
+    }
+  };
+
   const getStatusBadge = (status: string) => {
-    const variants: Record<string, "default" | "outline" | "secondary"> = {
-      completed: "default",
-      pending: "outline",
-      paid: "default",
+    const statusConfig: Record<string, { variant: "default" | "outline" | "secondary" | "destructive", className?: string }> = {
+      "Order Created": { variant: "outline", className: "bg-blue-50 text-blue-700 border-blue-200" },
+      "Order Placed": { variant: "default", className: "bg-green-50 text-green-700 border-green-200" },
+      "Order Cancelled": { variant: "destructive", className: "bg-red-50 text-red-700 border-red-200" },
+      completed: { variant: "default" },
+      pending: { variant: "outline" },
+      paid: { variant: "default" },
     };
-    return variants[status] || "outline";
+    return statusConfig[status] || { variant: "outline" };
   };
 
   const filteredOrders = orders.filter((order) => {
     if (activeTab === "all") return true;
-    if (activeTab === "pending") return order.status === "pending";
-    if (activeTab === "completed") return order.status === "completed";
+    if (activeTab === "cancelled") {
+      // Cancelled shows Order Cancelled orders
+      return order.status === "Order Cancelled";
+    }
+    if (activeTab === "completed") {
+      // Completed shows Order Created and Order Placed
+      return order.status === "Order Placed" || order.status === "completed";
+    }
     return true;
   });
 
   const stats = {
     total: orders.length,
-    pending: orders.filter((o) => o.status === "pending").length,
-    completed: orders.filter((o) => o.status === "completed").length,
+    cancelled: orders.filter((o) => o.status === "Order Cancelled").length,
+    completed: orders.filter((o) => o.status === "Order Created" || o.status === "Order Placed").length,
     totalRevenue: orders
-      .filter((o) => o.status === "completed")
+      .filter((o) => o.status === "Order Created" || o.status === "Order Placed")
       .reduce((sum, o) => sum + parseFloat(o.total), 0),
   };
 
@@ -111,11 +152,11 @@ export default function OrdersPage() {
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Pending</CardTitle>
-            <Clock className="h-4 w-4 text-yellow-600" />
+            <CardTitle className="text-sm font-medium">Cancelled</CardTitle>
+            <XCircle className="h-4 w-4 text-red-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.pending}</div>
+            <div className="text-2xl font-bold">{stats.cancelled}</div>
           </CardContent>
         </Card>
 
@@ -148,7 +189,7 @@ export default function OrdersPage() {
           <Tabs value={activeTab} onValueChange={setActiveTab}>
             <TabsList>
               <TabsTrigger value="all">All Orders</TabsTrigger>
-              <TabsTrigger value="pending">Pending</TabsTrigger>
+              <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
               <TabsTrigger value="completed">Completed</TabsTrigger>
             </TabsList>
           </Tabs>
@@ -215,18 +256,34 @@ export default function OrdersPage() {
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={getStatusBadge(order.status)}>
+                      <Badge 
+                        variant={getStatusBadge(order.status).variant}
+                        className={getStatusBadge(order.status).className}
+                      >
                         {order.status}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleViewOrder(order)}
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
+                      <div className="flex items-center justify-end gap-2">
+                        {order.status === "Order Created" && order.confirmationCallId && (
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            onClick={() => handleSyncOrder(order.id)}
+                            disabled={syncingOrders.has(order.id)}
+                            title="Sync order status from call"
+                          >
+                            <RefreshCw className={`h-4 w-4 ${syncingOrders.has(order.id) ? 'animate-spin' : ''}`} />
+                          </Button>
+                        )}
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleViewOrder(order)}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

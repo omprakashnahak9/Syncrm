@@ -75,20 +75,6 @@ export const sidebarMenus = {
       title: "Invoices",
       url: "/dashboard/invoices",
       icon: FileText,
-      items: [
-        {
-          title: "All Invoices",
-          url: "/dashboard/invoices",
-        },
-        {
-          title: "Pending",
-          url: "/dashboard/invoices/pending",
-        },
-        {
-          title: "Paid",
-          url: "/dashboard/invoices/paid",
-        },
-      ],
     },
     {
       title: "Reports",

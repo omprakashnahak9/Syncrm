@@ -49,7 +49,11 @@ export async function GET(request: NextRequest) {
       total: sale.total,
       paymentMethod: sale.paymentMethod,
       paymentStatus: sale.paymentStatus,
-      status: sale.paymentStatus === "paid" ? "completed" : "pending",
+      // Use orderStatus for order confirmation status, fallback to payment status
+      status: sale.orderStatus || (sale.paymentStatus === "paid" ? "completed" : "pending"),
+      orderStatus: sale.orderStatus,
+      confirmationCallId: sale.confirmationCallId,
+      confirmationCallStatus: sale.confirmationCallStatus,
       notes: sale.notes,
       createdAt: sale.createdAt,
     }));

@@ -183,16 +183,19 @@ class OrderCallingService {
 
         return success;
       } else {
-        // Customer declined - mark order as cancelled
+        // Customer declined - mark order as cancelled and send cancellation email
         console.log(`Customer declined order for sale ${callRecord.saleId}`);
-        await supabaseAdmin
-          .from('Sale')
-          .update({
-            orderStatus: 'cancelled',
-          })
-          .eq('id', callRecord.saleId);
+        const success = await orderConfirmationService.processOrderCancellation(
+          callRecord.saleId
+        );
 
-        return true;
+        if (success) {
+          console.log(`Order cancellation workflow completed for ${callRecord.saleId}`);
+        } else {
+          console.error(`Order cancellation workflow failed for ${callRecord.saleId}`);
+        }
+
+        return success;
       }
     } catch (error) {
       console.error('Error processing call completion:', error);

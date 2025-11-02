@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
 
     if (saleNumberError) throw saleNumberError;
 
-    // Create sale
+    // Create sale with initial status "Order Created"
     const { data: sale, error: saleError } = await supabaseAdmin
       .from("Sale")
       .insert({
@@ -129,6 +129,7 @@ export async function POST(request: NextRequest) {
         total,
         paymentMethod: paymentMethod || "cash",
         paymentStatus: paymentStatus || "paid",
+        orderStatus: "Order Created",
         notes,
         createdBy: user.email,
       })
@@ -154,6 +155,9 @@ export async function POST(request: NextRequest) {
       .insert(saleItems);
 
     if (itemsError) throw itemsError;
+
+    // Note: Inventory will be deducted when order status changes to "Order Placed"
+    // (after customer confirms via phone call)
 
     // Fetch complete sale with items
     const { data: completeSale, error: fetchError } = await supabaseAdmin
