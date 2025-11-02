@@ -144,28 +144,29 @@ export async function POST(
     }
 
     // Automatically generate AI analysis if call is completed and has data
+    let analysisResult = null
     if (updateData.status === 'completed' && (blandData.transcript || blandData.summary)) {
       try {
-        console.log('🤖 Triggering automatic AI analysis for call:', id)
+        console.log('🤖 Running AI analysis for call:', id)
         
-        // Trigger AI analysis in the background
-        fetch(`${request.nextUrl.origin}/api/ai-calls/${id}/analyze`, {
+        // Run AI analysis synchronously
+        const analysisResponse = await fetch(`${request.nextUrl.origin}/api/ai-calls/${id}/analyze`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'x-internal-call': 'true',
           },
         })
-          .then(res => {
-            if (res.ok) {
-              console.log('✅ AI analysis triggered successfully')
-            } else {
-              console.error('❌ AI analysis failed:', res.status, res.statusText)
-            }
-          })
-          .catch(err => console.error('❌ Background AI analysis error:', err))
+
+        if (analysisResponse.ok) {
+          analysisResult = await analysisResponse.json()
+          console.log('✅ AI analysis completed successfully')
+        } else {
+          const errorText = await analysisResponse.text()
+          console.error('❌ AI analysis failed:', analysisResponse.status, errorText)
+        }
       } catch (error) {
-        console.error('❌ Failed to trigger AI analysis:', error)
+        console.error('❌ Failed to run AI analysis:', error)
         // Don't fail the sync if analysis fails
       }
     }
@@ -173,7 +174,8 @@ export async function POST(
     return NextResponse.json({
       success: true,
       message: "Call synced successfully",
-      call: { ...call, ...updateData }
+      call: { ...call, ...updateData },
+      analysis: analysisResult
     })
 
   } catch (error) {

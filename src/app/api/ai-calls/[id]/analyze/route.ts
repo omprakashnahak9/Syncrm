@@ -182,6 +182,55 @@ IMPORTANT:
       )
     }
 
+    // Update lead status based on AI analysis results
+    if (call.leadId && call.status === 'completed') {
+      try {
+        let newLeadStatus = 'contacted' // Default status after call
+        
+        // Determine status based on AI analysis
+        if (analysis.callSuccessful && analysis.userEngaged) {
+          // If call was successful and user engaged, upgrade status
+          if (analysis.userSentiment === 'positive') {
+            newLeadStatus = 'qualified'
+          } else if (analysis.userSentiment === 'neutral') {
+            newLeadStatus = 'contacted'
+          } else {
+            newLeadStatus = 'contacted' // Even negative sentiment means we contacted them
+          }
+        } else if (analysis.userEngaged) {
+          // User engaged but call not successful
+          newLeadStatus = 'contacted'
+        } else {
+          // User didn't engage much
+          newLeadStatus = 'contacted'
+        }
+
+        console.log(`📊 Updating lead status to: ${newLeadStatus}`, {
+          leadId: call.leadId,
+          callSuccessful: analysis.callSuccessful,
+          userEngaged: analysis.userEngaged,
+          sentiment: analysis.userSentiment
+        })
+
+        const { error: leadUpdateError } = await supabaseAdmin
+          .from('Lead')
+          .update({ 
+            status: newLeadStatus,
+            updatedAt: new Date().toISOString()
+          })
+          .eq('id', call.leadId)
+
+        if (leadUpdateError) {
+          console.error('❌ Failed to update lead status:', leadUpdateError)
+        } else {
+          console.log(`✅ Lead status updated to: ${newLeadStatus}`)
+        }
+      } catch (leadError) {
+        console.error('❌ Error updating lead status:', leadError)
+        // Don't fail the analysis if lead update fails
+      }
+    }
+
     return NextResponse.json({
       success: true,
       analysis: {
