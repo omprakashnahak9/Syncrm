@@ -60,7 +60,7 @@ export function NavUser() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
-              className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4"
+              className="data-[state=open]:bg-gradient-to-r data-[state=open]:from-[#E9D5FF] data-[state=open]:to-[#C084FC] data-[state=open]:border-2 data-[state=open]:border-[#111111] data-[state=open]:rounded-xl data-[state=open]:shadow-[2px_2px_0px_0px_#111111] cursor-pointer hover:bg-gradient-to-r hover:from-[#E9D5FF] hover:to-[#C084FC] hover:border-2 hover:border-[#111111] hover:rounded-xl hover:shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold text-[#111111] mx-1 my-1"
               aria-label="User profile and options"
             >
               <Avatar className="h-8 w-8 rounded-lg">

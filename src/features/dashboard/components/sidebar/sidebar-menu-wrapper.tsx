@@ -149,8 +149,8 @@ export function SidebarMenuWrapper({ item }: Props) {
           asChild
           tooltip={item.title}
           className={cn(
-            "cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4",
-            isActive && "font-bold underline underline-offset-4 bg-sidebar-accent",
+            "cursor-pointer hover:bg-gradient-to-r hover:from-[#E9D5FF] hover:to-[#C084FC] hover:border-2 hover:border-[#111111] hover:rounded-xl hover:shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold text-[#111111] mx-1 my-0.5",
+            isActive && "bg-gradient-to-r from-[#E9D5FF] to-[#C084FC] border-2 border-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] font-bold",
           )}
           aria-label={item.title}
         >
@@ -172,8 +172,8 @@ export function SidebarMenuWrapper({ item }: Props) {
         <SidebarMenuButton
           tooltip={item.title}
           className={cn(
-            "cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4 active:bg-transparent data-[state=open]:hover:bg-transparent",
-            isActive && "font-bold underline underline-offset-4 bg-sidebar-accent",
+            "cursor-pointer hover:bg-gradient-to-r hover:from-[#E9D5FF] hover:to-[#C084FC] hover:border-2 hover:border-[#111111] hover:rounded-xl hover:shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold text-[#111111] mx-1 my-0.5 active:bg-transparent data-[state=open]:hover:bg-transparent",
+            isActive && "bg-gradient-to-r from-[#E9D5FF] to-[#C084FC] border-2 border-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] font-bold",
           )}
           aria-label={item.title}
           aria-expanded="false"

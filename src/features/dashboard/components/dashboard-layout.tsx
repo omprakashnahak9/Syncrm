@@ -44,22 +44,26 @@ function DashboardLayoutWrapper({ children }: Props) {
   }
 
   return (
-    <SidebarProvider defaultOpen={isOpen}>
-      <AppSidebar id="main-sidebar" />
-      <SidebarInset
-        className="flex flex-col md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0"
-        role="main"
-      >
-        <DashboardHeader />
-        <Separator className="bg-secondary" aria-hidden="true" />
-        <div
-          className="flex-1 overflow-auto p-4"
-          aria-label="Dashboard content"
+    <div className="min-h-screen bg-gradient-to-br from-[#F8FAFC] to-[#E2E8F0] font-poppins">
+      <SidebarProvider defaultOpen={isOpen}>
+        <AppSidebar id="main-sidebar" />
+        <SidebarInset
+          className="flex flex-col md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0"
+          role="main"
         >
-          {children}
-        </div>
-      </SidebarInset>
-    </SidebarProvider>
+          <DashboardHeader />
+          <Separator className="bg-[#111111] h-0.5" aria-hidden="true" />
+          <div
+            className="flex-1 overflow-auto p-4 md:p-6"
+            aria-label="Dashboard content"
+          >
+            <div className="max-w-7xl mx-auto">
+              {children}
+            </div>
+          </div>
+        </SidebarInset>
+      </SidebarProvider>
+    </div>
   );
 }
 
