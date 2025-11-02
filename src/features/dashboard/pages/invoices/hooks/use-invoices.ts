@@ -123,7 +123,13 @@ export function useInvoices({ initialInvoices = [] }: UseInvoicesProps = {}) {
       // Handle multi-sorting using sortingState array
       for (const sort of sorting) {
         const key = sort.id as keyof Invoice;
-        const compared = compareValues(a[key], b[key], sort.desc);
+        const aValue = a[key];
+        const bValue = b[key];
+        const compared = compareValues(
+          aValue ?? "",
+          bValue ?? "",
+          sort.desc
+        );
         if (compared !== 0) return compared;
       }
       return 0;
