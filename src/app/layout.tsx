@@ -20,9 +20,9 @@ import { ThemeProvider } from "@/providers/theme-provider";
 import { AuthProvider } from "@/providers/session-provider";
 
 export const metadata: Metadata = {
-  title: "Twenty - The #1 Open-Source CRM",
+  title: "SynCRM - The #1 AI-Powered Calling CRM Solution",
   description:
-    "Simple, powerful, and built for teams who want to own their customer data. No vendor lock-in, no monthly fees, just pure CRM power.",
+    "Transform your sales with AI-powered calling and intelligent CRM automation. Boost conversions, streamline workflows, and close more deals with SynCRM.",
 };
 
 export default function RootLayout({
