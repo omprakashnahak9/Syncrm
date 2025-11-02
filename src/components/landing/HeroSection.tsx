@@ -16,14 +16,14 @@ export function HeroSection() {
 
         {/* Main Heading */}
         <h1 className="text-5xl md:text-7xl font-comic font-bold text-[#7C3AED] mb-8 leading-tight">
-          SynCRM<br />
-          Where AI Talks, Deals Close.
+          The #1 AI - Powered<br />
+          Calling CRM Solution
         </h1>
 
         {/* Subtext */}
         <p className="text-xl md:text-2xl text-gray-600 mb-12 max-w-3xl mx-auto leading-relaxed">
-          Revolutionize your sales with AI-powered calling automation. 
-          Close more deals, boost conversions, and streamline your entire sales process.
+          Simple, powerful, and completely customizable. 
+          Build the CRM that works exactly how your team works.
         </p>
 
         {/* CTA Buttons */}

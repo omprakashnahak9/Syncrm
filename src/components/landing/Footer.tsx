@@ -32,10 +32,10 @@ export function Footer() {
   }
 
   const socialLinks = [
-    { name: 'GitHub', icon: Github, href: 'https://github.com/omprakashnahak9/Syncrm' },
-    { name: 'Twitter', icon: Twitter, href: 'https://twitter.com/syncrm' },
-    { name: 'LinkedIn', icon: Linkedin, href: 'https://linkedin.com/company/syncrm' },
-    { name: 'Email', icon: Mail, href: 'mailto:hello@syncrm.com' }
+    { name: 'GitHub', icon: Github, href: 'https://github.com/twentyhq/twenty' },
+    { name: 'Twitter', icon: Twitter, href: 'https://twitter.com/twentycrm' },
+    { name: 'LinkedIn', icon: Linkedin, href: 'https://linkedin.com/company/twenty' },
+    { name: 'Email', icon: Mail, href: 'mailto:hello@twenty.com' }
   ]
 
   return (
@@ -46,10 +46,10 @@ export function Footer() {
           {/* Logo and Description */}
           <div className="lg:col-span-1">
             <Link href="/" className="text-2xl font-bold text-[#111111] mb-4 block">
-              SynCRM
+              Twenty
             </Link>
             <p className="text-gray-600 mb-6 leading-relaxed">
-              The AI-powered calling CRM solution that transforms your sales process and boosts conversions.
+              The open-source CRM that puts you in control of your customer relationships.
             </p>
             
             {/* Social Links */}
@@ -114,7 +114,7 @@ export function Footer() {
         {/* Bottom Bar */}
         <div className="border-t-2 border-gray-200 pt-8 flex flex-col md:flex-row justify-between items-center">
           <div className="text-gray-600 mb-4 md:mb-0">
-            © 2024 SynCRM. All rights reserved.
+            © 2024 Twenty. All rights reserved.
           </div>
           <div className="flex items-center space-x-6">
             <span className="text-gray-600">Made with ❤️ by the community</span>
