@@ -191,12 +191,50 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
         toast.success("Call analyzed successfully!")
         setAiAnalysis(data.analysis)
         setCall(data.call)
+        
+        // Refresh to get updated lead status
+        await fetchCallDetails()
       } else {
         toast.error(data.error || "Failed to analyze call")
       }
     } catch (error) {
       console.error("Error analyzing call:", error)
       toast.error("Failed to analyze call")
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
+  const syncAndAnalyze = async () => {
+    if (!callId) return
+
+    setAnalyzing(true)
+    try {
+      toast.info("Syncing call data from Bland.ai...")
+      
+      // First sync the call data
+      const syncResponse = await fetch(`/api/ai-calls/${callId}/sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      })
+
+      const syncData = await syncResponse.json()
+
+      if (syncData.success) {
+        toast.success("Call synced and analyzed successfully!")
+        
+        // Refresh the call details to show updated data
+        await fetchCallDetails()
+        
+        if (syncData.analysis) {
+          setAiAnalysis(syncData.analysis.analysis)
+        }
+      } else {
+        toast.error(syncData.error || "Failed to sync call")
+      }
+    } catch (error) {
+      console.error("Error syncing call:", error)
+      toast.error("Failed to sync call")
     } finally {
       setAnalyzing(false)
     }
@@ -320,6 +358,15 @@ export function CallDetailsDialog({ callId, open, onOpenChange }: CallDetailsDia
           <div className="flex items-center justify-between">
             <DialogTitle>Call Details</DialogTitle>
             <div className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={syncAndAnalyze}
+                disabled={analyzing || loading}
+              >
+                <Sparkles className={`h-4 w-4 mr-2 ${analyzing ? 'animate-pulse' : ''}`} />
+                Sync & Analyze
+              </Button>
               <Button
                 variant="outline"
                 size="sm"

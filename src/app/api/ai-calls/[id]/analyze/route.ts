@@ -11,22 +11,37 @@ export async function POST(
 ) {
   try {
     const { id } = await params
-    const session = await auth()
     
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { error: "Unauthorized" },
-        { status: 401 }
-      )
+    // Check if this is an internal call from webhook
+    const isInternalCall = request.headers.get('x-internal-call') === 'true'
+    
+    // Only require auth for external calls
+    if (!isInternalCall) {
+      const session = await auth()
+      
+      if (!session?.user?.id) {
+        return NextResponse.json(
+          { error: "Unauthorized" },
+          { status: 401 }
+        )
+      }
     }
 
-    // Get call from database
-    const { data: call, error } = await supabaseAdmin
+    // Get call from database (no user filter for internal calls)
+    const query = supabaseAdmin
       .from('AICall')
       .select('*')
       .eq('id', id)
-      .eq('userId', session.user.id)
-      .single()
+    
+    // Only filter by userId for external calls
+    if (!isInternalCall) {
+      const session = await auth()
+      if (session?.user?.id) {
+        query.eq('userId', session.user.id)
+      }
+    }
+    
+    const { data: call, error } = await query.single()
 
     if (error || !call) {
       console.error('Call not found:', error)
@@ -165,6 +180,55 @@ IMPORTANT:
         },
         { status: 500 }
       )
+    }
+
+    // Update lead status based on AI analysis results
+    if (call.leadId && call.status === 'completed') {
+      try {
+        let newLeadStatus = 'contacted' // Default status after call
+        
+        // Determine status based on AI analysis
+        if (analysis.callSuccessful && analysis.userEngaged) {
+          // If call was successful and user engaged, upgrade status
+          if (analysis.userSentiment === 'positive') {
+            newLeadStatus = 'qualified'
+          } else if (analysis.userSentiment === 'neutral') {
+            newLeadStatus = 'contacted'
+          } else {
+            newLeadStatus = 'contacted' // Even negative sentiment means we contacted them
+          }
+        } else if (analysis.userEngaged) {
+          // User engaged but call not successful
+          newLeadStatus = 'contacted'
+        } else {
+          // User didn't engage much
+          newLeadStatus = 'contacted'
+        }
+
+        console.log(`📊 Updating lead status to: ${newLeadStatus}`, {
+          leadId: call.leadId,
+          callSuccessful: analysis.callSuccessful,
+          userEngaged: analysis.userEngaged,
+          sentiment: analysis.userSentiment
+        })
+
+        const { error: leadUpdateError } = await supabaseAdmin
+          .from('Lead')
+          .update({ 
+            status: newLeadStatus,
+            updatedAt: new Date().toISOString()
+          })
+          .eq('id', call.leadId)
+
+        if (leadUpdateError) {
+          console.error('❌ Failed to update lead status:', leadUpdateError)
+        } else {
+          console.log(`✅ Lead status updated to: ${newLeadStatus}`)
+        }
+      } catch (leadError) {
+        console.error('❌ Error updating lead status:', leadError)
+        // Don't fail the analysis if lead update fails
+      }
     }
 
     return NextResponse.json({

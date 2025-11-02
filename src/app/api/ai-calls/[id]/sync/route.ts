@@ -115,19 +115,58 @@ export async function POST(
       )
     }
 
-    // Automatically generate AI analysis if call is completed and has transcript
-    if (updateData.status === 'completed' && (updateData.transcript || updateData.summary)) {
+    // Save transcript to database if available
+    if (blandData.transcript && Array.isArray(blandData.transcript)) {
       try {
-        // Trigger AI analysis in the background
-        fetch(`${request.nextUrl.origin}/api/ai-calls/${id}/analyze`, {
+        // Delete existing transcripts for this call
+        await supabaseAdmin
+          .from('CallTranscript')
+          .delete()
+          .eq('callId', id)
+
+        // Insert new transcripts
+        const transcriptRecords = blandData.transcript.map((item: any, index: number) => ({
+          callId: id,
+          speaker: item.user === 'assistant' ? 'ai' : 'human',
+          text: item.text,
+          timestamp: item.timestamp,
+          sequenceNumber: index,
+        }))
+
+        await supabaseAdmin
+          .from('CallTranscript')
+          .insert(transcriptRecords)
+
+        console.log(`✅ Saved ${transcriptRecords.length} transcript entries`)
+      } catch (transcriptError) {
+        console.error('Failed to save transcript:', transcriptError)
+      }
+    }
+
+    // Automatically generate AI analysis if call is completed and has data
+    let analysisResult = null
+    if (updateData.status === 'completed' && (blandData.transcript || blandData.summary)) {
+      try {
+        console.log('🤖 Running AI analysis for call:', id)
+        
+        // Run AI analysis synchronously
+        const analysisResponse = await fetch(`${request.nextUrl.origin}/api/ai-calls/${id}/analyze`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'x-internal-call': 'true',
           },
-        }).catch(err => console.error('Background AI analysis failed:', err));
+        })
+
+        if (analysisResponse.ok) {
+          analysisResult = await analysisResponse.json()
+          console.log('✅ AI analysis completed successfully')
+        } else {
+          const errorText = await analysisResponse.text()
+          console.error('❌ AI analysis failed:', analysisResponse.status, errorText)
+        }
       } catch (error) {
-        console.error('Failed to trigger AI analysis:', error);
+        console.error('❌ Failed to run AI analysis:', error)
         // Don't fail the sync if analysis fails
       }
     }
@@ -135,7 +174,8 @@ export async function POST(
     return NextResponse.json({
       success: true,
       message: "Call synced successfully",
-      call: { ...call, ...updateData }
+      call: { ...call, ...updateData },
+      analysis: analysisResult
     })
 
   } catch (error) {

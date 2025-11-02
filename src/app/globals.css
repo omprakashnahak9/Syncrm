@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&family=Comic+Neue:wght@400;700&display=swap');
 
 @plugin "tailwindcss-animate";
 
@@ -9,6 +10,8 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-poppins: 'Poppins', sans-serif;
+  --font-comic: 'Comic Neue', cursive;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -166,5 +169,29 @@
   .custom-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--muted-foreground) / 0.3) hsl(var(--muted));
+  }
+}
+
+/* Comic-style utility classes */
+@layer utilities {
+  .comic-border {
+    border: 2px solid #000000;
+    box-shadow: 3px 3px 0px rgba(0, 0, 0, 0.1);
+  }
+  
+  .comic-shadow {
+    box-shadow: 4px 4px 0px rgba(0, 0, 0, 0.1);
+  }
+  
+  .comic-shadow-lg {
+    box-shadow: 6px 6px 0px rgba(0, 0, 0, 0.1);
+  }
+  
+  .font-poppins {
+    font-family: var(--font-poppins);
+  }
+  
+  .font-comic {
+    font-family: var(--font-comic);
   }
 }

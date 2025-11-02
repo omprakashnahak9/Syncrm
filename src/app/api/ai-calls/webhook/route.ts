@@ -145,24 +145,62 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Automatically generate AI analysis if call is completed and has transcript
+    // Save transcript to database if available
+    if (payload.transcript && Array.isArray(payload.transcript)) {
+      try {
+        // Delete existing transcripts for this call
+        await supabaseAdmin
+          .from('CallTranscript')
+          .delete()
+          .eq('callId', aiCall.id)
+
+        // Insert new transcripts
+        const transcriptRecords = payload.transcript.map((item, index) => ({
+          callId: aiCall.id,
+          speaker: item.user === 'assistant' ? 'ai' : 'human',
+          text: item.text,
+          timestamp: item.timestamp,
+          sequenceNumber: index,
+        }))
+
+        await supabaseAdmin
+          .from('CallTranscript')
+          .insert(transcriptRecords)
+
+        console.log(`✅ Saved ${transcriptRecords.length} transcript entries`)
+      } catch (transcriptError) {
+        console.error('Failed to save transcript:', transcriptError)
+      }
+    }
+
+    // Automatically generate AI analysis if call is completed and has data
     if (payload.status === 'completed' && (payload.transcript || payload.summary)) {
       try {
-        // Get the base URL from the request
-        const protocol = request.headers.get('x-forwarded-proto') || 'http';
-        const host = request.headers.get('host') || 'localhost:3000';
-        const baseUrl = `${protocol}://${host}`;
+        console.log('🤖 Triggering automatic AI analysis for call:', aiCall.id)
         
-        // Trigger AI analysis in the background
+        // Get the base URL from the request
+        const protocol = request.headers.get('x-forwarded-proto') || 'http'
+        const host = request.headers.get('host') || 'localhost:3000'
+        const baseUrl = `${protocol}://${host}`
+        
+        // Trigger AI analysis in the background (don't await to avoid blocking webhook)
         fetch(`${baseUrl}/api/ai-calls/${aiCall.id}/analyze`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             'x-internal-call': 'true',
           },
-        }).catch(err => console.error('Background AI analysis failed:', err));
+        })
+          .then(res => {
+            if (res.ok) {
+              console.log('✅ AI analysis triggered successfully')
+            } else {
+              console.error('❌ AI analysis failed:', res.status, res.statusText)
+            }
+          })
+          .catch(err => console.error('❌ Background AI analysis error:', err))
       } catch (error) {
-        console.error('Failed to trigger AI analysis:', error);
+        console.error('❌ Failed to trigger AI analysis:', error)
         // Don't fail the webhook if analysis fails
       }
     }
@@ -188,23 +226,8 @@ export async function POST(request: NextRequest) {
         entityId: aiCall.leadId || aiCall.customerId || aiCall.id
       })
 
-    // Update lead/customer status based on call results
-    if (payload.status === 'completed' && payload.analysis) {
-      const { call_successful, user_engaged, user_sentiment } = payload.analysis
-
-      if (aiCall.leadId && call_successful && user_engaged) {
-        // Update lead status to contacted or qualified based on sentiment
-        const newStatus = user_sentiment === 'positive' ? 'qualified' : 'contacted'
-        
-        await supabaseAdmin
-          .from('Lead')
-          .update({ 
-            status: newStatus,
-            updatedAt: new Date().toISOString()
-          })
-          .eq('id', aiCall.leadId)
-      }
-    }
+    // Note: Lead status is updated automatically after AI analysis completes
+    // See /api/ai-calls/[id]/analyze route for lead status update logic
 
     return NextResponse.json({
       success: true,
