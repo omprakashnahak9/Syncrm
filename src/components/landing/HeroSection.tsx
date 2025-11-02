@@ -10,14 +10,14 @@ export function HeroSection() {
         {/* Subheading */}
         <div className="mb-6">
           <span className="inline-block px-4 py-2 bg-gradient-to-r from-[#E9D5FF] to-[#C084FC] text-[#111111] font-semibold rounded-full border-2 border-[#111111] shadow-[2px_2px_0px_0px_#111111]">
-            The #1 Open-Source CRM
+            The #1 AI - Powered Calling CRM Solution
           </span>
         </div>
 
         {/* Main Heading */}
         <h1 className="text-5xl md:text-7xl font-comic font-bold text-[#7C3AED] mb-8 leading-tight">
-          The #1<br />
-          Open-Source CRM
+          The #1 AI - Powered<br />
+          Calling CRM Solution
         </h1>
 
         {/* Subtext */}

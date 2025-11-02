@@ -10,7 +10,7 @@ export function Header() {
           {/* Logo */}
           <div className="flex-shrink-0">
             <Link href="/" className="text-2xl font-bold text-[#111111]">
-              Twenty
+              SynCRM
             </Link>
           </div>
 
