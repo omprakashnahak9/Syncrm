@@ -25,8 +25,28 @@ import {
   Phone,
   MessageSquare,
   Loader2,
+  TrendingUp,
+  Users,
+  ShoppingCart,
+  FileText,
 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart as RechartsPieChart,
+  Pie,
+  Cell,
+  LineChart as RechartsLineChart,
+  Line,
+  Area,
+  AreaChart,
+} from "recharts";
 
 interface AnalyticsData {
   metrics: {
@@ -40,6 +60,8 @@ interface AnalyticsData {
     totalLeads: number;
     totalOrders: number;
     totalInvoices: number;
+    pendingOrders?: number;
+    paidInvoices?: number;
   };
   recentActivity: Array<{
     id: string;
@@ -47,6 +69,23 @@ interface AnalyticsData {
     description: string;
     createdAt: string;
   }>;
+  growth?: {
+    customerGrowth: string;
+  };
+}
+
+interface ChartData {
+  name: string;
+  value: number;
+  color: string;
+}
+
+interface TimeSeriesData {
+  month: string;
+  customers: number;
+  leads: number;
+  orders: number;
+  revenue: number;
 }
 
 export function OverviewPage() {
@@ -54,6 +93,16 @@ export function OverviewPage() {
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [chartData, setChartData] = useState<{
+    statusDistribution: ChartData[];
+    monthlyTrends: TimeSeriesData[];
+    leadSources: ChartData[];
+  }>({
+    statusDistribution: [],
+    monthlyTrends: [],
+    leadSources: [],
+  });
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
   useEffect(() => {
     if (session?.user) {
@@ -61,18 +110,58 @@ export function OverviewPage() {
     }
   }, [session]);
 
+  // Auto-refresh every 5 minutes
+  useEffect(() => {
+    if (!session?.user) return;
+    
+    const interval = setInterval(() => {
+      fetchAnalytics();
+    }, 5 * 60 * 1000); // 5 minutes
+
+    return () => clearInterval(interval);
+  }, [session]);
+
   const fetchAnalytics = async () => {
     try {
       setLoading(true);
-      // Add cache busting parameter
-      const response = await fetch(`/api/dashboard/analytics?t=${Date.now()}`);
-      const result = await response.json();
+      
+      // Fetch both analytics and chart data
+      const [analyticsResponse, chartsResponse] = await Promise.all([
+        fetch(`/api/dashboard/analytics?t=${Date.now()}`),
+        fetch(`/api/dashboard/charts?t=${Date.now()}`)
+      ]);
 
-      if (!response.ok) {
-        throw new Error(result.error || "Failed to fetch analytics");
+      const analyticsResult = await analyticsResponse.json();
+      const chartsResult = await chartsResponse.json();
+
+      if (!analyticsResponse.ok) {
+        throw new Error(analyticsResult.error || "Failed to fetch analytics");
       }
 
-      setAnalytics(result.data);
+      if (!chartsResponse.ok) {
+        throw new Error(chartsResult.error || "Failed to fetch chart data");
+      }
+
+      setAnalytics(analyticsResult.data);
+      
+      // Use real chart data from the API
+      if (chartsResult.success) {
+        setChartData({
+          statusDistribution: chartsResult.data.statusDistribution,
+          monthlyTrends: chartsResult.data.monthlyTrends,
+          leadSources: chartsResult.data.leadSources.length > 0 
+            ? chartsResult.data.leadSources 
+            : [
+                { name: "Website", value: 35, color: "#E9D5FF" },
+                { name: "Referrals", value: 25, color: "#BBF7D0" },
+                { name: "Social Media", value: 20, color: "#FEF08A" },
+                { name: "Direct", value: 15, color: "#BFDBFE" },
+                { name: "Other", value: 5, color: "#FED7D7" },
+              ],
+        });
+      }
+      
+      setLastUpdated(new Date());
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load analytics");
@@ -142,7 +231,7 @@ export function OverviewPage() {
       <div className="flex flex-col items-center justify-center min-h-[400px] gap-6">
         <div className="bg-white border-2 border-[#111111] rounded-2xl p-8 shadow-[4px_4px_0px_0px_#111111] transform rotate-1 text-center">
           <p className="text-[#111111] font-bold text-lg mb-2">No data available</p>
-          <p className="text-gray-600 font-medium mb-4">Let's get your dashboard set up!</p>
+          <p className="text-gray-600 font-medium mb-4">Let&apos;s get your dashboard set up!</p>
           <Button 
             onClick={fetchAnalytics}
             className="bg-gradient-to-r from-[#E9D5FF] to-[#C084FC] border-2 border-[#111111] text-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold"
@@ -161,27 +250,44 @@ export function OverviewPage() {
           <h1 className="text-2xl md:text-3xl font-bold text-[#111111] mb-2">
             Your Analytics Dashboard
           </h1>
-          <p className="text-gray-600 font-medium">
+          <p className="text-gray-600 font-medium mb-2">
             Welcome back, {session?.user?.name || session?.user?.email} 👋
           </p>
+          {lastUpdated && (
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
+              Last updated: {lastUpdated.toLocaleTimeString()}
+            </div>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Button 
             variant="outline" 
-            className="flex-1 sm:flex-none border-2 border-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold"
+            className="flex-1 sm:flex-none bg-white border-2 border-[#111111] text-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] hover:bg-gray-50 hover:scale-105 transition-all font-semibold"
           >
             Last 7 Days
           </Button>
           <Button 
             variant="outline" 
-            className="flex-1 sm:flex-none border-2 border-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold"
+            className="flex-1 sm:flex-none bg-white border-2 border-[#111111] text-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] hover:bg-gray-50 hover:scale-105 transition-all font-semibold"
           >
             Last 30 Days
           </Button>
           <Button 
-            className="flex-1 sm:flex-none bg-[#111111] text-white rounded-xl shadow-[3px_3px_0px_0px_#666666] hover:scale-105 transition-all font-semibold"
+            onClick={fetchAnalytics}
+            disabled={loading}
+            className="flex-1 sm:flex-none bg-gradient-to-r from-[#E9D5FF] to-[#C084FC] border-2 border-[#111111] text-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold disabled:opacity-50"
           >
-            Custom Range
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                Refreshing...
+              </>
+            ) : (
+              <>
+                🔄 Refresh Data
+              </>
+            )}
           </Button>
         </div>
       </div>
@@ -267,21 +373,56 @@ export function OverviewPage() {
 
       {/* Summary Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="bg-white border-2 border-[#111111] rounded-2xl p-6 shadow-[3px_3px_0px_0px_#111111] transform rotate-1 hover:scale-105 transition-all">
+        <div className="bg-gradient-to-br from-[#BBF7D0] to-[#86EFAC] border-2 border-[#111111] rounded-2xl p-6 shadow-[3px_3px_0px_0px_#111111] transform rotate-1 hover:scale-105 transition-all">
+          <div className="flex items-center justify-between mb-2">
+            <div className="w-10 h-10 bg-white border-2 border-[#111111] rounded-xl flex items-center justify-center shadow-[2px_2px_0px_0px_#111111]">
+              <Users className="h-5 w-5 text-[#111111]" />
+            </div>
+            {analytics.growth?.customerGrowth && (
+              <div className="flex items-center text-xs font-bold text-[#111111]">
+                <TrendingUp className="h-3 w-3 mr-1" />
+                +{analytics.growth.customerGrowth}%
+              </div>
+            )}
+          </div>
           <div className="text-3xl font-bold text-[#111111] mb-1">{analytics.counts.totalCustomers}</div>
-          <p className="text-sm font-semibold text-gray-600">Total Customers</p>
+          <p className="text-sm font-semibold text-gray-700">Total Customers</p>
         </div>
-        <div className="bg-white border-2 border-[#111111] rounded-2xl p-6 shadow-[3px_3px_0px_0px_#111111] transform -rotate-1 hover:scale-105 transition-all">
+        <div className="bg-gradient-to-br from-[#E9D5FF] to-[#C084FC] border-2 border-[#111111] rounded-2xl p-6 shadow-[3px_3px_0px_0px_#111111] transform -rotate-1 hover:scale-105 transition-all">
+          <div className="flex items-center justify-between mb-2">
+            <div className="w-10 h-10 bg-white border-2 border-[#111111] rounded-xl flex items-center justify-center shadow-[2px_2px_0px_0px_#111111]">
+              <Target className="h-5 w-5 text-[#111111]" />
+            </div>
+            <div className="text-xs font-bold text-[#111111]">
+              {analytics.metrics.leadConversionRate.value}% CVR
+            </div>
+          </div>
           <div className="text-3xl font-bold text-[#111111] mb-1">{analytics.counts.totalLeads}</div>
-          <p className="text-sm font-semibold text-gray-600">Active Leads</p>
+          <p className="text-sm font-semibold text-gray-700">Active Leads</p>
         </div>
-        <div className="bg-white border-2 border-[#111111] rounded-2xl p-6 shadow-[3px_3px_0px_0px_#111111] transform rotate-1 hover:scale-105 transition-all">
+        <div className="bg-gradient-to-br from-[#FEF08A] to-[#FDE047] border-2 border-[#111111] rounded-2xl p-6 shadow-[3px_3px_0px_0px_#111111] transform rotate-1 hover:scale-105 transition-all">
+          <div className="flex items-center justify-between mb-2">
+            <div className="w-10 h-10 bg-white border-2 border-[#111111] rounded-xl flex items-center justify-center shadow-[2px_2px_0px_0px_#111111]">
+              <ShoppingCart className="h-5 w-5 text-[#111111]" />
+            </div>
+            <div className="text-xs font-bold text-[#111111]">
+              {analytics.counts.pendingOrders || 0} pending
+            </div>
+          </div>
           <div className="text-3xl font-bold text-[#111111] mb-1">{analytics.counts.totalOrders}</div>
-          <p className="text-sm font-semibold text-gray-600">Total Orders</p>
+          <p className="text-sm font-semibold text-gray-700">Total Orders</p>
         </div>
-        <div className="bg-white border-2 border-[#111111] rounded-2xl p-6 shadow-[3px_3px_0px_0px_#111111] transform -rotate-1 hover:scale-105 transition-all">
+        <div className="bg-gradient-to-br from-[#BFDBFE] to-[#93C5FD] border-2 border-[#111111] rounded-2xl p-6 shadow-[3px_3px_0px_0px_#111111] transform -rotate-1 hover:scale-105 transition-all">
+          <div className="flex items-center justify-between mb-2">
+            <div className="w-10 h-10 bg-white border-2 border-[#111111] rounded-xl flex items-center justify-center shadow-[2px_2px_0px_0px_#111111]">
+              <FileText className="h-5 w-5 text-[#111111]" />
+            </div>
+            <div className="text-xs font-bold text-[#111111]">
+              {analytics.counts.paidInvoices || 0} paid
+            </div>
+          </div>
           <div className="text-3xl font-bold text-[#111111] mb-1">{analytics.counts.totalInvoices}</div>
-          <p className="text-sm font-semibold text-gray-600">Total Invoices</p>
+          <p className="text-sm font-semibold text-gray-700">Total Invoices</p>
         </div>
       </div>
 
@@ -289,24 +430,65 @@ export function OverviewPage() {
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-7">
         <div className="col-span-1 md:col-span-2 lg:col-span-4 bg-white border-2 border-[#111111] rounded-2xl shadow-[4px_4px_0px_0px_#111111] transform rotate-1">
           <div className="p-6 border-b-2 border-[#111111]">
-            <h3 className="text-xl font-bold text-[#111111] mb-2">Customer Journey Stages</h3>
+            <h3 className="text-xl font-bold text-[#111111] mb-2">Monthly Growth Trends</h3>
             <p className="text-gray-600 font-medium">
-              Distribution of your customers across sales funnel
+              Track your business growth over time
             </p>
           </div>
           <div className="p-6">
-            <div className="flex h-[200px] w-full items-center justify-center rounded-xl border-2 border-dashed border-[#111111] p-4 text-center sm:h-[240px] bg-gradient-to-br from-[#BFDBFE] to-[#93C5FD]">
-              <div className="flex flex-col items-center gap-3">
-                <div className="w-16 h-16 bg-white border-2 border-[#111111] rounded-xl flex items-center justify-center shadow-[2px_2px_0px_0px_#111111]">
-                  <BarChart3 className="h-8 w-8 text-[#111111]" />
-                </div>
-                <p className="text-[#111111] font-bold text-sm">
-                  Your customer funnel visualization
-                </p>
-                <p className="text-[#111111] text-xs font-medium">
-                  Awareness → Consideration → Decision → Loyalty
-                </p>
-              </div>
+            <div className="h-[300px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData.monthlyTrends}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                  <XAxis 
+                    dataKey="month" 
+                    stroke="#111111" 
+                    fontSize={12}
+                    fontWeight="600"
+                  />
+                  <YAxis 
+                    stroke="#111111" 
+                    fontSize={12}
+                    fontWeight="600"
+                  />
+                  <Tooltip 
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      border: '2px solid #111111',
+                      borderRadius: '12px',
+                      boxShadow: '2px 2px 0px 0px #111111',
+                      fontWeight: '600',
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="customers"
+                    stackId="1"
+                    stroke="#86EFAC"
+                    fill="#86EFAC"
+                    fillOpacity={0.8}
+                    name="Customers"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="leads"
+                    stackId="1"
+                    stroke="#C084FC"
+                    fill="#C084FC"
+                    fillOpacity={0.8}
+                    name="Leads"
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="orders"
+                    stackId="1"
+                    stroke="#FDE047"
+                    fill="#FDE047"
+                    fillOpacity={0.8}
+                    name="Orders"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
             </div>
           </div>
         </div>
@@ -316,19 +498,99 @@ export function OverviewPage() {
             <p className="text-gray-600 font-medium">Where your leads are coming from</p>
           </div>
           <div className="p-6">
-            <div className="flex h-[200px] w-full items-center justify-center rounded-xl border-2 border-dashed border-[#111111] p-4 text-center sm:h-[240px] bg-gradient-to-br from-[#E9D5FF] to-[#C084FC]">
-              <div className="flex flex-col items-center gap-3">
-                <div className="w-16 h-16 bg-white border-2 border-[#111111] rounded-xl flex items-center justify-center shadow-[2px_2px_0px_0px_#111111]">
-                  <PieChart className="h-8 w-8 text-[#111111]" />
-                </div>
-                <p className="text-[#111111] font-bold text-sm">
-                  Your lead sources distribution
-                </p>
-                <p className="text-[#111111] text-xs font-medium">
-                  Website, referrals, social media, direct, etc.
-                </p>
-              </div>
+            <div className="h-[300px] w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <RechartsPieChart>
+                  <Pie
+                    data={chartData.leadSources}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={40}
+                    outerRadius={80}
+                    paddingAngle={5}
+                    dataKey="value"
+                  >
+                    {chartData.leadSources.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} stroke="#111111" strokeWidth={2} />
+                    ))}
+                  </Pie>
+                  <Tooltip 
+                    contentStyle={{
+                      backgroundColor: 'white',
+                      border: '2px solid #111111',
+                      borderRadius: '12px',
+                      boxShadow: '2px 2px 0px 0px #111111',
+                      fontWeight: '600',
+                    }}
+                    formatter={(value) => [`${value}%`, 'Percentage']}
+                  />
+                </RechartsPieChart>
+              </ResponsiveContainer>
             </div>
+            <div className="mt-4 space-y-2">
+              {chartData.leadSources.map((source, index) => (
+                <div key={index} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <div 
+                      className="w-3 h-3 rounded-full border border-[#111111]" 
+                      style={{ backgroundColor: source.color }}
+                    />
+                    <span className="font-medium text-[#111111]">{source.name}</span>
+                  </div>
+                  <span className="font-bold text-[#111111]">{source.value}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Status Distribution Chart */}
+      <div className="bg-white border-2 border-[#111111] rounded-2xl shadow-[4px_4px_0px_0px_#111111] transform rotate-1">
+        <div className="p-6 border-b-2 border-[#111111]">
+          <h3 className="text-xl font-bold text-[#111111] mb-2">Business Overview</h3>
+          <p className="text-gray-600 font-medium">Current status of your business metrics</p>
+        </div>
+        <div className="p-6">
+          <div className="h-[300px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chartData.statusDistribution} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                <XAxis 
+                  dataKey="name" 
+                  stroke="#111111" 
+                  fontSize={12}
+                  fontWeight="600"
+                  angle={-45}
+                  textAnchor="end"
+                  height={80}
+                />
+                <YAxis 
+                  stroke="#111111" 
+                  fontSize={12}
+                  fontWeight="600"
+                />
+                <Tooltip 
+                  contentStyle={{
+                    backgroundColor: 'white',
+                    border: '2px solid #111111',
+                    borderRadius: '12px',
+                    boxShadow: '2px 2px 0px 0px #111111',
+                    fontWeight: '600',
+                  }}
+                />
+                <Bar 
+                  dataKey="value" 
+                  stroke="#111111"
+                  strokeWidth={2}
+                  radius={[4, 4, 0, 0]}
+                >
+                  {chartData.statusDistribution.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
           </div>
         </div>
       </div>

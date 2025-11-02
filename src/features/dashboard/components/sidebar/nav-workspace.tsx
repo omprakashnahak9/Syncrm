@@ -55,17 +55,17 @@ export function NavWorkspace({
       className="group-data-[collapsible=icon]:hidden"
       aria-label="Workspace navigation"
     >
-      <SidebarGroupLabel>Workspaces</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-[#111111] font-bold text-sm mb-2 px-2">Workspaces</SidebarGroupLabel>
       <SidebarMenu>
         {workspaces.map((item) => (
           <SidebarMenuItem key={item.name}>
             <SidebarMenuButton asChild>
               <a
                 href={item.url}
-                className="hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4 active:bg-transparent"
+                className="cursor-pointer hover:bg-gradient-to-r hover:from-[#BFDBFE] hover:to-[#93C5FD] hover:border-2 hover:border-[#111111] hover:rounded-xl hover:shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold text-[#111111] mx-1 my-0.5 flex items-center gap-2 p-2"
                 aria-label={`Workspace: ${item.name}`}
               >
-                <item.icon aria-hidden="true" />
+                <item.icon aria-hidden="true" className="h-4 w-4" />
                 <span>{item.name}</span>
               </a>
             </SidebarMenuButton>
@@ -103,10 +103,10 @@ export function NavWorkspace({
         ))}
         <SidebarMenuItem>
           <SidebarMenuButton
-            className="cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-4 active:bg-transparent"
+            className="cursor-pointer hover:bg-gradient-to-r hover:from-[#FED7D7] hover:to-[#FCA5A5] hover:border-2 hover:border-[#111111] hover:rounded-xl hover:shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold text-[#111111] mx-1 my-0.5 flex items-center gap-2 p-2"
             aria-label="More workspaces"
           >
-            <MoreHorizontal aria-hidden="true" />
+            <MoreHorizontal aria-hidden="true" className="h-4 w-4" />
             <span>More</span>
           </SidebarMenuButton>
         </SidebarMenuItem>
