@@ -44,10 +44,10 @@ export function NavSecondary({
               <SidebarMenuButton asChild size="sm">
                 <a
                   href={item.url}
-                  className="cursor-pointer hover:bg-transparent hover:font-bold hover:underline hover:underline-offset-2 active:bg-transparent"
+                  className="cursor-pointer hover:bg-gradient-to-r hover:from-[#FEF08A] hover:to-[#FDE047] hover:border-2 hover:border-[#111111] hover:rounded-xl hover:shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold text-[#111111] mx-1 my-0.5 flex items-center gap-2 p-2"
                   aria-label={item.title}
                 >
-                  <item.icon aria-hidden="true" />
+                  <item.icon aria-hidden="true" className="h-4 w-4" />
                   <span>{item.title}</span>
                 </a>
               </SidebarMenuButton>

@@ -93,7 +93,7 @@ export function LeadsPage() {
               <Button 
                 variant="outline" 
                 onClick={handleClearFilters}
-                className="border-2 border-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] hover:scale-105 transition-all font-semibold"
+                className="bg-white border-2 border-[#111111] text-[#111111] rounded-xl shadow-[2px_2px_0px_0px_#111111] hover:bg-gray-50 hover:scale-105 transition-all font-semibold"
               >
                 Clear Filters
               </Button>

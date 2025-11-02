@@ -45,7 +45,7 @@ export function NavMain({ items }: NavMainProps) {
 
   return (
     <SidebarGroup aria-label="Platform navigation">
-      <SidebarGroupLabel>Platform</SidebarGroupLabel>
+      <SidebarGroupLabel className="text-[#111111] font-bold text-sm mb-2 px-2">Platform</SidebarGroupLabel>
       <SidebarMenu>
         {activeItems.map((item) => (
           <Collapsible
