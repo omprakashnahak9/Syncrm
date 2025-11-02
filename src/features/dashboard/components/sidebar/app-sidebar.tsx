@@ -43,37 +43,38 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       collapsible="icon"
       {...props}
       aria-label="Main navigation"
+      className="border-r-2 border-[#111111] bg-white shadow-[4px_0px_0px_0px_#111111]"
     >
-      <SidebarHeader>
+      <SidebarHeader className="border-b-2 border-[#111111] bg-gradient-to-r from-[#E9D5FF] to-[#C084FC] p-4">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link
                 href="/dashboard"
-                className="hover:bg-transparent"
+                className="hover:bg-white/20 rounded-xl transition-colors"
                 aria-label="Go to dashboard home"
               >
                 <div
-                  className="bg-sidebar-primary text-sidebar-primary-foreground flex aspect-square size-8 items-center justify-center rounded-lg"
+                  className="bg-white border-2 border-[#111111] text-[#111111] flex aspect-square size-10 items-center justify-center rounded-xl shadow-[2px_2px_0px_0px_#111111]"
                   aria-hidden="true"
                 >
-                  <Zap className="size-4" />
+                  <Zap className="size-5" />
                 </div>
                 <div className="grid flex-1 text-left text-sm leading-tight">
-                  <span className="truncate font-semibold">SyncRM</span>
-                  <span className="truncate text-xs">Enterprise</span>
+                  <span className="truncate font-bold text-[#111111] text-lg">SynCRM</span>
+                  <span className="truncate text-xs text-[#111111]/80 font-medium">Enterprise</span>
                 </div>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="bg-white">
         <NavMain items={sidebarMenus.navMain} />
         <NavWorkspace workspaces={sidebarMenus.workspaces} />
         <NavSecondary items={sidebarMenus.navSecondary} className="mt-auto" />
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="border-t-2 border-[#111111] bg-white">
         <NavUser />
       </SidebarFooter>
     </Sidebar>
